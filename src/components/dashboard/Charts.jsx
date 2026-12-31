@@ -7,6 +7,9 @@ import {
   Bar,
   LineChart,
   Line,
+  PieChart,
+  Pie,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -202,6 +205,84 @@ export function DeviationTrendChart({ data }) {
           <Tooltip content={<CustomTooltip />} />
           <Legend wrapperStyle={{ fontSize: '12px' }} />
           <Bar dataKey="deviations" name="Detected Deviations" fill={chartColors.adjust} radius={[6, 6, 0, 0]} />
+          <Bar dataKey="durationMin" name="Session Duration (min)" fill={chartColors.ai} radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function CaseloadRegionChart({ data }) {
+  const { chartColors } = useTheme();
+  const palette = [
+    chartColors.primary,
+    chartColors.ai,
+    chartColors.correct,
+    chartColors.adjust,
+    chartColors.unsafe,
+  ];
+
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            dataKey="count"
+            nameKey="region"
+            cx="50%"
+            cy="50%"
+            innerRadius={52}
+            outerRadius={84}
+            paddingAngle={3}
+          >
+            {data.map((entry, idx) => (
+              <Cell key={entry.region} fill={palette[idx % palette.length]} />
+            ))}
+          </Pie>
+          <Tooltip content={<CustomTooltip />} />
+          <Legend wrapperStyle={{ fontSize: '12px' }} />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function CommonDeviationsChart({ data }) {
+  const { chartColors } = useTheme();
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 8, right: 16, left: 16, bottom: 0 }}
+        >
+          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} horizontal={false} />
+          <XAxis
+            type="number"
+            allowDecimals={false}
+            stroke={chartColors.secondary}
+            fontSize={12}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            type="category"
+            dataKey="category"
+            width={118}
+            stroke={chartColors.secondary}
+            fontSize={11}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip content={<CustomTooltip />} />
+          <Bar
+            dataKey="count"
+            name="Sessions Flagged"
+            fill={chartColors.adjust}
+            radius={[0, 6, 6, 0]}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
