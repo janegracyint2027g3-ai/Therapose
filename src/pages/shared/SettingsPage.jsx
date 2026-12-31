@@ -95,16 +95,18 @@ export function SettingsPage() {
               </div>
             </div>
 
-            <div>
-              <div className="mb-2.5 flex items-center gap-2">
-                <Type className="h-4 w-4 text-primary" />
-                <p className="text-sm font-bold text-main">Text Size (All-Age Reading Comfort)</p>
+            {user?.role !== 'admin' && (
+              <div>
+                <div className="mb-2.5 flex items-center gap-2">
+                  <Type className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-bold text-main">Text Size (All-Age Reading Comfort)</p>
+                </div>
+                <TextSizeControl />
+                <p className="mt-2 text-xs text-secondary">
+                  Choose <strong>A+</strong> or <strong>A++</strong> for larger, easier-to-read labels and buttons.
+                </p>
               </div>
-              <TextSizeControl />
-              <p className="mt-2 text-xs text-secondary">
-                Choose <strong>A+</strong> or <strong>A++</strong> for larger, easier-to-read labels and buttons.
-              </p>
-            </div>
+            )}
 
             <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-app/60 p-4">
               <div>

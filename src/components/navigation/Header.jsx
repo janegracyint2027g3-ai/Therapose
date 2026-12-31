@@ -88,9 +88,11 @@ export function Header({ onOpenMobile, user, onSwitchRole }) {
             <span>{user?.role === 'admin' ? 'Preview Patient' : 'Preview Admin'}</span>
           </button>
 
-          <div className="hidden md:block">
-            <TextSizeControl compact />
-          </div>
+          {user?.role !== 'admin' && (
+            <div className="hidden md:block">
+              <TextSizeControl compact />
+            </div>
+          )}
 
           <ThemeToggle />
 
