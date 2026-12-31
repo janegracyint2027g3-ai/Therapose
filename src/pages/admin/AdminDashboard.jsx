@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -15,6 +15,11 @@ import {
   Building2,
   Repeat,
   Ruler,
+  Filter,
+  X,
+  MousePointerClick,
+  History,
+  FileBarChart2,
 } from 'lucide-react';
 import { StatCard, PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
@@ -39,14 +44,18 @@ function mapReviewStatusKey(status) {
   return 'monitoring';
 }
 
+function formatDurationMinSec(sec = 0) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}m ${String(s).padStart(2, '0')}s`;
+}
+
 function ScopeBadge({ scope, patient }) {
   if (scope === 'patient') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
         <UserCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span>
-          Patient-Specific • {patient?.id}
-        </span>
+        <span>Patient-Specific • {patient?.id}</span>
       </span>
     );
   }
@@ -87,27 +96,81 @@ export function AdminDashboard() {
   const { patients, selectedPatient, selectedPatientId, selectPatient } = usePatient();
   const { sessions, prescriptions, activities } = useClinicalData();
 
-  // Clinic-wide KPIs
+  // Interactive cross-filter & drill-down state
+  const [activeRegionFilter, setActiveRegionFilter] = useState(null);
+  const [activeDeviationFilter, setActiveDeviationFilter] = useState(null);
+  const [activeDayFilter, setActiveDayFilter] = useState(null);
+  const [drillSessionId, setDrillSessionId] = useState(null);
+
+  const hasActiveFilters = Boolean(
+    activeRegionFilter || activeDeviationFilter || activeDayFilter
+  );
+
+  const clearAllFilters = () => {
+    setActiveRegionFilter(null);
+    setActiveDeviationFilter(null);
+    setActiveDayFilter(null);
+  };
+
+  // Filtered patients & sessions based on clinic-wide cross-filters
+  const matchingPatientIds = useMemo(() => {
+    const ids = new Set();
+    patients.forEach((p) => {
+      const region = categorizeBodyRegion(getPatientAffectedBodyPart(p));
+      if (activeRegionFilter && region !== activeRegionFilter) return;
+
+      if (activeDeviationFilter) {
+        const pSessions = sessions.filter((s) => s.patientId === p.id);
+        const hasDeviation = pSessions.some((s) =>
+          (s.deviations || []).some((d) => categorizeDeviation(d) === activeDeviationFilter)
+        );
+        if (!hasDeviation) return;
+      }
+
+      ids.add(p.id);
+    });
+    return ids;
+  }, [patients, sessions, activeRegionFilter, activeDeviationFilter]);
+
+  // Auto-sync selected patient when cross-filter narrows caseload
+  useEffect(() => {
+    if (
+      (activeRegionFilter || activeDeviationFilter) &&
+      matchingPatientIds.size > 0 &&
+      !matchingPatientIds.has(selectedPatientId)
+    ) {
+      const firstMatch = Array.from(matchingPatientIds)[0];
+      if (firstMatch) selectPatient(firstMatch);
+    }
+  }, [activeRegionFilter, activeDeviationFilter, matchingPatientIds, selectedPatientId, selectPatient]);
+
+  // Clinic-wide KPIs (dynamically respond to cross-filters)
+  const filteredSessions = useMemo(() => {
+    return sessions.filter((s) => matchingPatientIds.has(s.patientId));
+  }, [sessions, matchingPatientIds]);
+
   const reviewedCount = useMemo(
-    () => sessions.filter((s) => s.reviewStatus === 'Reviewed').length,
-    [sessions]
+    () => filteredSessions.filter((s) => s.reviewStatus === 'Reviewed').length,
+    [filteredSessions]
   );
 
   const avgRepAdherence = useMemo(() => {
-    const valid = sessions.filter((s) => s.prescribedReps > 0);
+    const valid = filteredSessions.filter((s) => s.prescribedReps > 0);
     if (valid.length === 0) return 0;
     const total = valid.reduce(
       (acc, s) => acc + Math.min(100, (s.completedReps / s.prescribedReps) * 100),
       0
     );
     return Math.round(total / valid.length);
-  }, [sessions]);
+  }, [filteredSessions]);
 
-  // Latest session per patient for clinical triage table
+  // Latest session per matching patient for clinical triage table
   const attentionSessions = useMemo(() => {
     const priority = { 'Needs Review': 0, Monitoring: 1, Reviewed: 2 };
     const latestByPatient = new Map();
-    const sortedByDateDesc = [...sessions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const sortedByDateDesc = [...filteredSessions].sort((a, b) =>
+      (b.date || '').localeCompare(a.date || '')
+    );
     sortedByDateDesc.forEach((s) => {
       if (!latestByPatient.has(s.patientId)) {
         latestByPatient.set(s.patientId, s);
@@ -116,7 +179,7 @@ export function AdminDashboard() {
     return Array.from(latestByPatient.values()).sort(
       (a, b) => (priority[a.reviewStatus] ?? 3) - (priority[b.reviewStatus] ?? 3)
     );
-  }, [sessions]);
+  }, [filteredSessions]);
 
   const needsReviewCount = useMemo(
     () => attentionSessions.filter((s) => s.reviewStatus === 'Needs Review').length,
@@ -131,6 +194,22 @@ export function AdminDashboard() {
       .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   }, [sessions, selectedPatient]);
 
+  // Keep drillSessionId synced to the selected patient's latest session by default
+  useEffect(() => {
+    if (selectedPatientSessions.length === 0) {
+      setDrillSessionId(null);
+      return;
+    }
+    if (!selectedPatientSessions.some((s) => s.id === drillSessionId)) {
+      setDrillSessionId(selectedPatientSessions[selectedPatientSessions.length - 1].id);
+    }
+  }, [selectedPatientSessions, drillSessionId]);
+
+  const drilledSession = useMemo(
+    () => selectedPatientSessions.find((s) => s.id === drillSessionId) || null,
+    [selectedPatientSessions, drillSessionId]
+  );
+
   const selectedPatientRx = useMemo(
     () => prescriptions.find((rx) => rx.patientId === selectedPatient?.id) || null,
     [prescriptions, selectedPatient]
@@ -139,6 +218,7 @@ export function AdminDashboard() {
   const patientRomData = useMemo(
     () =>
       selectedPatientSessions.map((s) => ({
+        sessionId: s.id,
         label: s.date.slice(5),
         measuredRom: s.measuredRomDeg || 0,
         prescribedRom: s.prescribedRomDeg || 0,
@@ -149,6 +229,7 @@ export function AdminDashboard() {
   const patientRepData = useMemo(
     () =>
       selectedPatientSessions.map((s) => ({
+        sessionId: s.id,
         label: s.date.slice(5),
         prescribedReps: s.prescribedReps || 0,
         completedReps: s.completedReps || 0,
@@ -159,29 +240,46 @@ export function AdminDashboard() {
   const patientDurationDeviationData = useMemo(
     () =>
       selectedPatientSessions.map((s) => ({
+        sessionId: s.id,
         label: s.date.slice(5),
         deviations:
           s.deviations?.filter(
-            (d) => !d.toLowerCase().includes('no significant') && !d.toLowerCase().includes('no manual')
+            (d) =>
+              !d.toLowerCase().includes('no significant') &&
+              !d.toLowerCase().includes('no manual')
           ).length || 0,
         durationMin: Math.max(1, Math.round((s.durationSec || 0) / 60)),
       })),
     [selectedPatientSessions]
   );
 
-  // CLINIC-WIDE analytics across all patients
+  // CLINIC-WIDE charts (cross-filtered with each other!)
   const caseloadByRegionData = useMemo(() => {
     const counts = {};
     patients.forEach((p) => {
+      if (activeDeviationFilter) {
+        const pSessions = sessions.filter((s) => s.patientId === p.id);
+        const hasDev = pSessions.some((s) =>
+          (s.deviations || []).some((d) => categorizeDeviation(d) === activeDeviationFilter)
+        );
+        if (!hasDev) return;
+      }
       const region = categorizeBodyRegion(getPatientAffectedBodyPart(p));
       counts[region] = (counts[region] || 0) + 1;
     });
     return Object.entries(counts).map(([region, count]) => ({ region, count }));
-  }, [patients]);
+  }, [patients, sessions, activeDeviationFilter]);
 
   const commonDeviationsData = useMemo(() => {
     const counts = {};
     sessions.forEach((s) => {
+      if (activeRegionFilter) {
+        const p = patients.find((item) => item.id === s.patientId);
+        const region = categorizeBodyRegion(
+          s.affectedBodyPart || getPatientAffectedBodyPart(p)
+        );
+        if (region !== activeRegionFilter) return;
+      }
       (s.deviations || []).forEach((d) => {
         const cat = categorizeDeviation(d);
         if (cat) counts[cat] = (counts[cat] || 0) + 1;
@@ -191,7 +289,29 @@ export function AdminDashboard() {
       .map(([category, count]) => ({ category, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 6);
-  }, [sessions]);
+  }, [sessions, patients, activeRegionFilter]);
+
+  const selectedDayMetrics = useMemo(
+    () => WEEKLY_ACTIVITY_ADMIN.find((d) => d.day === activeDayFilter) || null,
+    [activeDayFilter]
+  );
+
+  const filteredActivities = useMemo(() => {
+    if (!activeRegionFilter && !activeDeviationFilter) return activities;
+    return activities.filter((a) => matchingPatientIds.has(a.patientId));
+  }, [activities, activeRegionFilter, activeDeviationFilter, matchingPatientIds]);
+
+  const handleToggleRegion = (region) => {
+    setActiveRegionFilter((prev) => (prev === region ? null : region));
+  };
+
+  const handleToggleDeviation = (dev) => {
+    setActiveDeviationFilter((prev) => (prev === dev ? null : dev));
+  };
+
+  const handleToggleDay = (day) => {
+    setActiveDayFilter((prev) => (prev === day ? null : day));
+  };
 
   const handleOpenReview = (patientId) => {
     selectPatient(patientId);
@@ -205,7 +325,7 @@ export function AdminDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Clinical Overview"
-        description="Triage patients needing movement review, inspect patient-specific ROM and repetition trajectories, and monitor clinic-wide caseload patterns."
+        description="Interactive clinical analytics: click any chart slice, bar, or session point to cross-filter patients and drill down into session measurements."
         actions={
           <>
             <Link to="/admin/live-analysis">
@@ -230,12 +350,62 @@ export function AdminDashboard() {
         }
       />
 
-      {/* Clinic-Wide Triage KPI Strip */}
+      {/* Active Cross-Filter Banner */}
+      {hasActiveFilters && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/35 bg-primary/8 px-4 py-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-primary">
+              <Filter className="h-4 w-4" aria-hidden="true" />
+              Active Drill-Down Filters:
+            </span>
+            {activeRegionFilter && (
+              <button
+                type="button"
+                onClick={() => setActiveRegionFilter(null)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-card px-3 py-1 font-semibold text-main hover:bg-muted"
+              >
+                <span>Region: {activeRegionFilter}</span>
+                <X className="h-3.5 w-3.5 text-secondary" />
+              </button>
+            )}
+            {activeDeviationFilter && (
+              <button
+                type="button"
+                onClick={() => setActiveDeviationFilter(null)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-adjust/40 bg-card px-3 py-1 font-semibold text-main hover:bg-muted"
+              >
+                <span>Deviation: {activeDeviationFilter}</span>
+                <X className="h-3.5 w-3.5 text-secondary" />
+              </button>
+            )}
+            {activeDayFilter && (
+              <button
+                type="button"
+                onClick={() => setActiveDayFilter(null)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-ai/40 bg-card px-3 py-1 font-semibold text-main hover:bg-muted"
+              >
+                <span>Day: {activeDayFilter}</span>
+                <X className="h-3.5 w-3.5 text-secondary" />
+              </button>
+            )}
+          </div>
+          <Button variant="outline" size="sm" onClick={clearAllFilters}>
+            Reset All Filters
+          </Button>
+        </div>
+      )}
+
+      {/* Clinic-Wide Triage KPI Strip (reflects active cross-filters) */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Total Patients"
-          value={patients.length}
-          subtitle="Active physiotherapy caseload"
+          title={hasActiveFilters ? 'Matching Patients' : 'Total Patients'}
+          value={matchingPatientIds.size}
+          subtitle={
+            hasActiveFilters ? `Filtered from ${patients.length} total` : 'Active physiotherapy caseload'
+          }
           icon={Users}
           accent="primary"
         />
@@ -248,7 +418,7 @@ export function AdminDashboard() {
         />
         <StatCard
           title="Exercise Sessions Reviewed"
-          value={`${reviewedCount} / ${sessions.length}`}
+          value={`${reviewedCount} / ${filteredSessions.length}`}
           subtitle="Clinician-verified session logs"
           icon={ClipboardCheck}
           accent="ai"
@@ -271,7 +441,7 @@ export function AdminDashboard() {
               <ScopeBadge scope="clinic" />
             </div>
             <CardDescription className="mt-1">
-              Click any patient row to load their individual ROM &amp; repetition charts below, or click Review to annotate their session.
+              Click any patient row to update the Patient-Specific charts below, or click Review to annotate their session.
             </CardDescription>
           </div>
           <Link to="/admin/movement-assessment">
@@ -282,80 +452,92 @@ export function AdminDashboard() {
           </Link>
         </CardHeader>
         <CardContent className="pt-4">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[840px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs font-semibold uppercase tracking-wider text-secondary">
-                  <th className="py-3 pr-4">Patient</th>
-                  <th className="px-4 py-3">Diagnosis &amp; Affected Joint</th>
-                  <th className="px-4 py-3">Latest Session</th>
-                  <th className="px-4 py-3">ROM vs. Prescribed Target</th>
-                  <th className="px-4 py-3">Detected Deviations</th>
-                  <th className="px-4 py-3">Review Status</th>
-                  <th className="py-3 pl-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {attentionSessions.map((session) => {
-                  const patient = patients.find((p) => p.id === session.patientId);
-                  const bodyPart =
-                    session.affectedBodyPart || getPatientAffectedBodyPart(patient);
-                  const isActive = selectedPatientId === session.patientId;
-                  return (
-                    <tr
-                      key={session.id}
-                      onClick={() => selectPatient(session.patientId)}
-                      className={`cursor-pointer transition-colors ${
-                        isActive ? 'bg-primary/8' : 'hover:bg-app/70'
-                      }`}
-                    >
-                      <td className="py-3.5 pr-4">
-                        <p className="font-bold text-main">{session.patientName}</p>
-                        <p className="text-xs font-semibold text-primary">{session.patientId}</p>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <p className="font-medium text-main">
-                          {session.condition || patient?.condition || '—'}
-                        </p>
-                        <p className="text-xs text-secondary">{bodyPart}</p>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <p className="font-semibold text-main">{session.exerciseName}</p>
-                        <p className="text-xs text-secondary">
-                          {session.date} • {session.completedReps}/{session.prescribedReps} reps
-                        </p>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs font-medium text-main">
-                        {session.romObservation}
-                      </td>
-                      <td className="max-w-[220px] px-4 py-3.5 text-xs text-secondary">
-                        {session.deviations?.[0] || 'None recorded'}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <StatusBadge status={mapReviewStatusKey(session.reviewStatus)} />
-                      </td>
-                      <td className="py-3.5 pl-4 text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenReview(session.patientId);
-                          }}
-                        >
-                          Review
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {attentionSessions.length === 0 ? (
+            <EmptyState
+              title="No patients match the active chart filters"
+              description="Clear one or more drill-down filters above to view all patients."
+              action={
+                <Button variant="outline" size="sm" onClick={clearAllFilters}>
+                  Reset Filters
+                </Button>
+              }
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[840px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs font-semibold uppercase tracking-wider text-secondary">
+                    <th className="py-3 pr-4">Patient</th>
+                    <th className="px-4 py-3">Diagnosis &amp; Affected Joint</th>
+                    <th className="px-4 py-3">Latest Session</th>
+                    <th className="px-4 py-3">ROM vs. Prescribed Target</th>
+                    <th className="px-4 py-3">Detected Deviations</th>
+                    <th className="px-4 py-3">Review Status</th>
+                    <th className="py-3 pl-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {attentionSessions.map((session) => {
+                    const patient = patients.find((p) => p.id === session.patientId);
+                    const bodyPart =
+                      session.affectedBodyPart || getPatientAffectedBodyPart(patient);
+                    const isActive = selectedPatientId === session.patientId;
+                    return (
+                      <tr
+                        key={session.id}
+                        onClick={() => selectPatient(session.patientId)}
+                        className={`cursor-pointer transition-colors ${
+                          isActive ? 'bg-primary/10' : 'hover:bg-app/70'
+                        }`}
+                      >
+                        <td className="py-3.5 pr-4">
+                          <p className="font-bold text-main">{session.patientName}</p>
+                          <p className="text-xs font-semibold text-primary">{session.patientId}</p>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="font-medium text-main">
+                            {session.condition || patient?.condition || '—'}
+                          </p>
+                          <p className="text-xs text-secondary">{bodyPart}</p>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="font-semibold text-main">{session.exerciseName}</p>
+                          <p className="text-xs text-secondary">
+                            {session.date} • {session.completedReps}/{session.prescribedReps} reps
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs font-medium text-main">
+                          {session.romObservation}
+                        </td>
+                        <td className="max-w-[220px] px-4 py-3.5 text-xs text-secondary">
+                          {session.deviations?.[0] || 'None recorded'}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <StatusBadge status={mapReviewStatusKey(session.reviewStatus)} />
+                        </td>
+                        <td className="py-3.5 pl-4 text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenReview(session.patientId);
+                            }}
+                          >
+                            Review
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* SECTION 2: PATIENT-SPECIFIC ANALYTICS */}
+      {/* SECTION 2: PATIENT-SPECIFIC ANALYTICS WITH SYNCHRONIZED SESSION DRILL-DOWN */}
       <section aria-labelledby="patient-analytics-heading" className="space-y-4">
         <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
@@ -368,8 +550,11 @@ export function AdminDashboard() {
               </h2>
               <ScopeBadge scope="patient" patient={selectedPatient} />
             </div>
-            <p className="text-xs text-secondary">
-              Tracks <strong>{selectedPatient?.name}</strong>&apos;s individual joint ROM progression, repetition adherence, and session fatigue across chronological sessions.
+            <p className="flex items-center gap-1.5 text-xs text-secondary">
+              <MousePointerClick className="h-3.5 w-3.5 text-primary shrink-0" />
+              <span>
+                Click any session point or bar across the 3 charts below to drill down into that exact session&apos;s clinical measurements.
+              </span>
             </p>
           </div>
 
@@ -398,7 +583,7 @@ export function AdminDashboard() {
             <div className="rounded-xl border border-border bg-card p-3.5 text-xs">
               <p className="text-secondary">Diagnosis &amp; Stage</p>
               <p className="mt-0.5 font-bold text-main">{selectedPatient.condition}</p>
-              <p className="text-primary font-semibold">{selectedPatient.stage}</p>
+              <p className="font-semibold text-primary">{selectedPatient.stage}</p>
             </div>
             <div className="rounded-xl border border-border bg-card p-3.5 text-xs">
               <p className="flex items-center gap-1 text-secondary">
@@ -408,7 +593,10 @@ export function AdminDashboard() {
                 {getPatientAffectedBodyPart(selectedPatient)}
               </p>
               <p className="text-secondary">
-                Target: <strong className="text-main">{selectedPatientRx?.targetRom || 'Not configured'}</strong>
+                Target:{' '}
+                <strong className="text-main">
+                  {selectedPatientRx?.targetRom || 'Not configured'}
+                </strong>
               </p>
             </div>
             <div className="rounded-xl border border-border bg-card p-3.5 text-xs">
@@ -427,7 +615,8 @@ export function AdminDashboard() {
             <div className="rounded-xl border border-border bg-card p-3.5 text-xs">
               <p className="text-secondary">Recorded Sessions</p>
               <p className="mt-0.5 font-bold text-main">
-                {selectedPatientSessions.length} session{selectedPatientSessions.length === 1 ? '' : 's'}
+                {selectedPatientSessions.length} session
+                {selectedPatientSessions.length === 1 ? '' : 's'}
               </p>
               <Link
                 to="/admin/reports"
@@ -446,56 +635,149 @@ export function AdminDashboard() {
             description="Complete a session in Live Exercise Analysis to populate patient-specific ROM, repetition, and deviation charts."
           />
         ) : (
-          <div className="grid gap-6 xl:grid-cols-3">
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-base">ROM Trajectory vs. Target</CardTitle>
-                  <ScopeBadge scope="patient" patient={selectedPatient} />
-                </div>
-                <CardDescription className="text-xs">
-                  {getPatientAffectedBodyPart(selectedPatient)} measured ROM (°) across sessions vs. prescribed target
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <RomProgressChart data={patientRomData} />
-              </CardContent>
-            </Card>
+          <>
+            <div className="grid gap-6 xl:grid-cols-3">
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-base">ROM Trajectory vs. Target</CardTitle>
+                    <ScopeBadge scope="patient" patient={selectedPatient} />
+                  </div>
+                  <CardDescription className="text-xs">
+                    {getPatientAffectedBodyPart(selectedPatient)} measured ROM (°) — click a point to inspect session
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <RomProgressChart
+                    data={patientRomData}
+                    activeSessionId={drillSessionId}
+                    onSelectSession={setDrillSessionId}
+                  />
+                </CardContent>
+              </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-base">Repetition Adherence</CardTitle>
-                  <ScopeBadge scope="patient" patient={selectedPatient} />
-                </div>
-                <CardDescription className="text-xs">
-                  Prescribed vs. completed repetitions per session for {selectedPatient?.name}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <RepetitionPerformanceChart data={patientRepData} />
-              </CardContent>
-            </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-base">Repetition Adherence</CardTitle>
+                    <ScopeBadge scope="patient" patient={selectedPatient} />
+                  </div>
+                  <CardDescription className="text-xs">
+                    Prescribed vs. completed repetitions — click a bar to inspect session
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <RepetitionPerformanceChart
+                    data={patientRepData}
+                    activeSessionId={drillSessionId}
+                    onSelectSession={setDrillSessionId}
+                  />
+                </CardContent>
+              </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-base">Duration vs. Deviations</CardTitle>
-                  <ScopeBadge scope="patient" patient={selectedPatient} />
-                </div>
-                <CardDescription className="text-xs">
-                  Session duration (min) alongside flagged posture or compensatory deviations
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <DeviationTrendChart data={patientDurationDeviationData} />
-              </CardContent>
-            </Card>
-          </div>
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-base">Duration vs. Deviations</CardTitle>
+                    <ScopeBadge scope="patient" patient={selectedPatient} />
+                  </div>
+                  <CardDescription className="text-xs">
+                    Duration (min) vs. flagged deviations — click a bar to inspect session
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <DeviationTrendChart
+                    data={patientDurationDeviationData}
+                    activeSessionId={drillSessionId}
+                    onSelectSession={setDrillSessionId}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Synchronized Session Drill-Down Inspector */}
+            {drilledSession && (
+              <Card className="border-ai/35 bg-card">
+                <CardHeader className="border-b border-border pb-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CardTitle className="text-base">
+                          Session Drill-Down: {drilledSession.exerciseName} ({drilledSession.id})
+                        </CardTitle>
+                        <StatusBadge status={mapReviewStatusKey(drilledSession.reviewStatus)} />
+                      </div>
+                      <CardDescription className="text-xs">
+                        {drilledSession.patientName} ({drilledSession.patientId}) •{' '}
+                        {drilledSession.date} at {drilledSession.time} • Duration{' '}
+                        {formatDurationMinSec(drilledSession.durationSec)}
+                      </CardDescription>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link to="/admin/movement-assessment">
+                        <Button size="sm">
+                          <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Annotate Session</span>
+                        </Button>
+                      </Link>
+                      <Link to="/admin/session-history">
+                        <Button variant="outline" size="sm">
+                          <History className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Compare History</span>
+                        </Button>
+                      </Link>
+                      <Link to="/admin/reports">
+                        <Button variant="outline" size="sm">
+                          <FileBarChart2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Full Report</span>
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="grid gap-4 pt-4 text-xs md:grid-cols-3">
+                  <div className="space-y-1.5 rounded-xl border border-border bg-app/60 p-3.5">
+                    <p className="font-bold uppercase tracking-wide text-secondary">
+                      Joint Angle &amp; Repetitions
+                    </p>
+                    <p className="text-sm font-bold text-main">
+                      {drilledSession.measuredJointAngle} • {drilledSession.completedReps}/
+                      {drilledSession.prescribedReps} reps
+                    </p>
+                    <p className="text-secondary">{drilledSession.romObservation}</p>
+                  </div>
+
+                  <div className="space-y-1.5 rounded-xl border border-adjust/30 bg-adjust/10 p-3.5">
+                    <p className="font-bold uppercase tracking-wide text-adjust">
+                      Movement Deviations &amp; Compensations
+                    </p>
+                    <ul className="list-disc pl-4 text-main space-y-0.5">
+                      {(drilledSession.deviations || []).map((d, i) => (
+                        <li key={i}>{d}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="space-y-1.5 rounded-xl border border-border bg-app/60 p-3.5">
+                    <p className="font-bold uppercase tracking-wide text-secondary">
+                      Feedback &amp; Physiotherapist Notes
+                    </p>
+                    <p className="text-main">
+                      {drilledSession.therapistComments || 'No clinician comments recorded yet.'}
+                    </p>
+                    <p className="text-secondary">
+                      <strong className="text-main">Cues:</strong>{' '}
+                      {(drilledSession.feedbackProvided || []).join('; ')}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </>
         )}
       </section>
 
-      {/* SECTION 3: CLINIC-WIDE CASELOAD ANALYTICS */}
+      {/* SECTION 3: INTERACTIVE CLINIC-WIDE CASELOAD ANALYTICS */}
       <section aria-labelledby="clinic-analytics-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -508,8 +790,11 @@ export function AdminDashboard() {
               </h2>
               <ScopeBadge scope="clinic" />
             </div>
-            <p className="text-xs text-secondary">
-              Aggregated session volume, anatomical caseload mix, and recurring movement deviations across all patients.
+            <p className="flex items-center gap-1.5 text-xs text-secondary">
+              <MousePointerClick className="h-3.5 w-3.5 text-primary shrink-0" />
+              <span>
+                Click any joint region slice, movement deviation bar, or weekday bar to cross-filter the entire dashboard.
+              </span>
             </p>
           </div>
         </div>
@@ -522,11 +807,29 @@ export function AdminDashboard() {
                 <ScopeBadge scope="clinic" />
               </div>
               <CardDescription className="text-xs">
-                Total completed sessions vs. clinician assessments across the week
+                Click any weekday bar to inspect session vs. review breakdown
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <AdminWeeklyActivityChart data={WEEKLY_ACTIVITY_ADMIN} />
+            <CardContent className="space-y-3">
+              <AdminWeeklyActivityChart
+                data={WEEKLY_ACTIVITY_ADMIN}
+                activeDay={activeDayFilter}
+                onSelectDay={handleToggleDay}
+              />
+              {selectedDayMetrics && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ai/30 bg-ai/10 px-3.5 py-2.5 text-xs">
+                  <span className="font-bold text-main">
+                    {selectedDayMetrics.day} Breakdown: {selectedDayMetrics.sessions} completed
+                    sessions • {selectedDayMetrics.assessments} reviewed ({selectedDayMetrics.adherence}% adherence)
+                  </span>
+                  <Link
+                    to="/admin/session-history"
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    Open Session History →
+                  </Link>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -536,11 +839,15 @@ export function AdminDashboard() {
                 <CardTitle className="text-base">Caseload by Joint Region</CardTitle>
               </div>
               <CardDescription className="text-xs">
-                Active patients grouped by affected body region
+                Click a slice to filter patients &amp; deviations by joint
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <CaseloadRegionChart data={caseloadByRegionData} />
+              <CaseloadRegionChart
+                data={caseloadByRegionData}
+                activeRegion={activeRegionFilter}
+                onSelectRegion={handleToggleRegion}
+              />
             </CardContent>
           </Card>
 
@@ -551,11 +858,15 @@ export function AdminDashboard() {
                 <ScopeBadge scope="clinic" />
               </div>
               <CardDescription className="text-xs">
-                Most common compensatory patterns flagged across all patient sessions
+                Click a deviation bar to filter affected patients &amp; regions
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <CommonDeviationsChart data={commonDeviationsData} />
+              <CommonDeviationsChart
+                data={commonDeviationsData}
+                activeDeviation={activeDeviationFilter}
+                onSelectDeviation={handleToggleDeviation}
+              />
             </CardContent>
           </Card>
         </div>
@@ -567,31 +878,46 @@ export function AdminDashboard() {
           <CardHeader>
             <CardTitle>Recent Clinical Activity</CardTitle>
             <CardDescription>
-              Latest clinical report uploads, completed sessions, physiotherapist reviews, and prescription updates
+              {hasActiveFilters
+                ? 'Filtered to patients matching your active chart drill-down selection'
+                : 'Latest clinical report uploads, completed sessions, physiotherapist reviews, and prescription updates'}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-2">
-            {activities.slice(0, 6).map((item) => (
-              <div
-                key={item.id}
-                className="flex items-start justify-between gap-3 rounded-xl border border-border bg-app/60 p-3.5"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-bold text-main">
-                    {item.patientName}{' '}
-                    <span className="text-xs font-semibold text-primary">({item.patientId})</span>
-                  </p>
-                  <p className="text-xs font-semibold text-main">{item.title}</p>
-                  <p className="text-xs text-secondary">{item.detail}</p>
-                  <p className="text-[11px] font-medium text-secondary">{item.timestamp}</p>
-                </div>
-                <StatusBadge
-                  status={mapReviewStatusKey(item.reviewStatus)}
-                  showIcon={false}
-                  className="shrink-0"
+            {filteredActivities.length === 0 ? (
+              <div className="md:col-span-2">
+                <EmptyState
+                  title="No recent activity for current filter"
+                  description="Reset chart filters to view all recent clinical activity."
                 />
               </div>
-            ))}
+            ) : (
+              filteredActivities.slice(0, 6).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectPatient(item.patientId)}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-border bg-app/60 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-bold text-main">
+                      {item.patientName}{' '}
+                      <span className="text-xs font-semibold text-primary">
+                        ({item.patientId})
+                      </span>
+                    </p>
+                    <p className="text-xs font-semibold text-main">{item.title}</p>
+                    <p className="text-xs text-secondary">{item.detail}</p>
+                    <p className="text-[11px] font-medium text-secondary">{item.timestamp}</p>
+                  </div>
+                  <StatusBadge
+                    status={mapReviewStatusKey(item.reviewStatus)}
+                    showIcon={false}
+                    className="shrink-0"
+                  />
+                </button>
+              ))
+            )}
           </CardContent>
         </Card>
 
@@ -607,7 +933,8 @@ export function AdminDashboard() {
             {DEMO_APPOINTMENTS.slice(0, 3).map((apt) => (
               <div
                 key={apt.id}
-                className="rounded-xl border border-border bg-app/60 p-3"
+                onClick={() => selectPatient(apt.patientId)}
+                className="cursor-pointer rounded-xl border border-border bg-app/60 p-3 transition-colors hover:border-primary/40"
               >
                 <p className="text-xs font-bold text-main">{apt.patientName}</p>
                 <p className="text-[11px] text-secondary">{apt.type}</p>
