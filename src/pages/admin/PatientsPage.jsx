@@ -16,6 +16,8 @@ import {
   History,
   TrendingUp,
   Calendar,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
@@ -23,7 +25,11 @@ import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal, EmptyState } from '@/components/common/Modal';
 import { RomProgressChart, RepetitionPerformanceChart } from '@/components/dashboard/Charts';
-import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import {
+  usePatient,
+  getPatientAffectedBodyPart,
+  getPatientConditionGroup,
+} from '@/contexts/PatientContext';
 import { useClinicalData } from '@/contexts/ClinicalDataContext';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { cn } from '@/lib/utils';
@@ -49,8 +55,19 @@ export function PatientsPage() {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [conditionGroupFilter, setConditionGroupFilter] = useState('all');
+  const [collapsedGroups, setCollapsedGroups] = useState({});
   const [activeTab, setActiveTab] = useState('overview');
   const [addOpen, setAddOpen] = useState(false);
+
+  const conditionGroups = useMemo(
+    () => ['all', ...Array.from(new Set(patients.map((p) => getPatientConditionGroup(p))))],
+    [patients]
+  );
+
+  const toggleGroup = (name) => {
+    setCollapsedGroups((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
 
   // Patient registration fields
   const [newName, setNewName] = useState('');
@@ -76,17 +93,30 @@ export function PatientsPage() {
   const filtered = useMemo(() => {
     return patients.filter((p) => {
       const part = getPatientAffectedBodyPart(p);
+      const group = getPatientConditionGroup(p);
       const q = search.toLowerCase();
       const matchesSearch =
         p.name.toLowerCase().includes(q) ||
         p.condition.toLowerCase().includes(q) ||
         p.id.toLowerCase().includes(q) ||
-        part.toLowerCase().includes(q);
+        part.toLowerCase().includes(q) ||
+        group.toLowerCase().includes(q);
       const reviewStatus = getPatientReviewStatus(p.id);
       const matchesStatus = statusFilter === 'all' || reviewStatus === statusFilter;
-      return matchesSearch && matchesStatus;
+      const matchesGroup = conditionGroupFilter === 'all' || group === conditionGroupFilter;
+      return matchesSearch && matchesStatus && matchesGroup;
     });
-  }, [patients, search, statusFilter, sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [patients, search, statusFilter, conditionGroupFilter, sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groupedPatients = useMemo(() => {
+    const map = new Map();
+    filtered.forEach((p) => {
+      const group = getPatientConditionGroup(p);
+      if (!map.has(group)) map.set(group, []);
+      map.get(group).push(p);
+    });
+    return Array.from(map.entries()).map(([groupName, items]) => ({ groupName, items }));
+  }, [filtered]);
 
   const patientRecords = useMemo(
     () => savedReports.filter((r) => r.patientId === selected?.id),
@@ -203,26 +233,45 @@ export function PatientsPage() {
                     : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
                 )}
               >
-                {st === 'all' ? 'All Patients' : st}
+                {st === 'all' ? 'All Statuses' : st}
               </button>
             ))}
           </div>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+          <span className="text-xs font-semibold text-secondary">Injury / Condition Group:</span>
+          {conditionGroups.map((grp) => (
+            <button
+              key={grp}
+              type="button"
+              onClick={() => setConditionGroupFilter(grp)}
+              className={cn(
+                'h-8 rounded-full border px-3 text-xs font-semibold transition-colors',
+                conditionGroupFilter === grp
+                  ? 'border-primary bg-primary/15 text-primary'
+                  : 'border-border bg-app text-secondary hover:bg-muted hover:text-main'
+              )}
+            >
+              {grp === 'all' ? 'All Conditions' : grp}
+            </button>
+          ))}
+        </div>
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-12">
-        {/* Patient Caseload List */}
-        <div className="space-y-3 xl:col-span-4">
-          {filtered.length === 0 ? (
+        {/* Condition-Grouped Patient Caseload List */}
+        <div className="space-y-4 xl:col-span-4">
+          {groupedPatients.length === 0 ? (
             <EmptyState
               title="No matching patients"
-              description="Clear your search query or change the review status filter."
+              description="Clear your search query or change the condition/status filter."
               action={
                 <Button
                   variant="outline"
                   onClick={() => {
                     setSearch('');
                     setStatusFilter('all');
+                    setConditionGroupFilter('all');
                   }}
                 >
                   Clear Filters
@@ -230,48 +279,85 @@ export function PatientsPage() {
               }
             />
           ) : (
-            filtered.map((p) => {
-              const isSelected = selected?.id === p.id;
-              const reviewStatus = getPatientReviewStatus(p.id);
-              const bodyPart = getPatientAffectedBodyPart(p);
+            groupedPatients.map(({ groupName, items }) => {
+              const isCollapsed = Boolean(collapsedGroups[groupName]);
               return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => selectPatient(p.id)}
-                  className={cn(
-                    'w-full rounded-2xl border p-4 text-left transition-all',
-                    isSelected
-                      ? 'border-primary bg-primary/8 shadow-card-hover'
-                      : 'border-border bg-card hover:border-primary/40 hover:bg-muted/40'
-                  )}
+                <div
+                  key={groupName}
+                  className="overflow-hidden rounded-2xl border border-border bg-card"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold text-primary">{p.id}</p>
-                      <h3 className="font-display text-base font-bold text-main">
-                        {p.name}{' '}
-                        <span className="text-xs font-medium text-secondary">({p.age} yrs)</span>
-                      </h3>
-                      <p className="mt-0.5 text-xs font-medium text-main">{p.condition}</p>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(groupName)}
+                    className="flex w-full items-center justify-between gap-2 bg-muted/60 px-4 py-2.5 text-left transition-colors hover:bg-muted"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-main">
+                      {isCollapsed ? (
+                        <ChevronRight className="h-4 w-4 text-primary" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-primary" />
+                      )}
+                      {groupName}
+                    </span>
+                    <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold text-primary">
+                      {items.length}
+                    </span>
+                  </button>
+
+                  {!isCollapsed && (
+                    <div className="divide-y divide-border p-2 space-y-2">
+                      {items.map((p) => {
+                        const isSelected = selected?.id === p.id;
+                        const reviewStatus = getPatientReviewStatus(p.id);
+                        const bodyPart = getPatientAffectedBodyPart(p);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => selectPatient(p.id)}
+                            className={cn(
+                              'w-full rounded-xl border p-3.5 text-left transition-all',
+                              isSelected
+                                ? 'border-primary bg-primary/8 shadow-sm'
+                                : 'border-transparent bg-app/50 hover:border-primary/35 hover:bg-muted/40'
+                            )}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="text-xs font-bold text-primary">{p.id}</p>
+                                <h3 className="font-display text-sm font-bold text-main">
+                                  {p.name}{' '}
+                                  <span className="text-xs font-medium text-secondary">
+                                    ({p.age} yrs)
+                                  </span>
+                                </h3>
+                                <p className="mt-0.5 text-xs font-medium text-main">
+                                  {p.condition}
+                                </p>
+                              </div>
+                              <StatusBadge status={mapReviewKey(reviewStatus)} showIcon={false} />
+                            </div>
+                            <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px] text-secondary">
+                              <span>
+                                <strong className="text-main">Part:</strong> {bodyPart}
+                              </span>
+                              <span>
+                                <strong className="text-main">Stage:</strong> {p.stage}
+                              </span>
+                              <span className="truncate">
+                                <strong className="text-main">PT:</strong> {p.therapist}
+                              </span>
+                              <span>
+                                <strong className="text-main">Latest:</strong>{' '}
+                                {getLatestAssessmentDate(p)}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <StatusBadge status={mapReviewKey(reviewStatus)} showIcon={false} />
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-secondary">
-                    <span>
-                      <strong className="text-main">Part:</strong> {bodyPart}
-                    </span>
-                    <span>
-                      <strong className="text-main">Stage:</strong> {p.stage}
-                    </span>
-                    <span className="truncate">
-                      <strong className="text-main">PT:</strong> {p.therapist}
-                    </span>
-                    <span>
-                      <strong className="text-main">Latest:</strong> {getLatestAssessmentDate(p)}
-                    </span>
-                  </div>
-                </button>
+                  )}
+                </div>
               );
             })
           )}

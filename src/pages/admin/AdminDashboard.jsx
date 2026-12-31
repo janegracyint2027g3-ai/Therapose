@@ -20,6 +20,8 @@ import {
   MousePointerClick,
   History,
   FileBarChart2,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { StatCard, PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
@@ -35,7 +37,11 @@ import {
   CommonDeviationsChart,
 } from '@/components/dashboard/Charts';
 import { WEEKLY_ACTIVITY_ADMIN, DEMO_APPOINTMENTS } from '@/services/demoData';
-import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import {
+  usePatient,
+  getPatientAffectedBodyPart,
+  getPatientConditionGroup,
+} from '@/contexts/PatientContext';
 import { useClinicalData } from '@/contexts/ClinicalDataContext';
 
 function mapReviewStatusKey(status) {
@@ -67,18 +73,6 @@ function ScopeBadge({ scope, patient }) {
   );
 }
 
-function categorizeBodyRegion(part = '') {
-  const lower = part.toLowerCase();
-  if (lower.includes('knee')) return 'Knee';
-  if (lower.includes('shoulder')) return 'Shoulder';
-  if (lower.includes('lumbar') || lower.includes('spine') || lower.includes('back')) {
-    return 'Lumbar Spine';
-  }
-  if (lower.includes('arm') || lower.includes('elbow')) return 'Upper Limb / Elbow';
-  if (lower.includes('hip')) return 'Hip';
-  return 'Other';
-}
-
 function categorizeDeviation(text = '') {
   const lower = text.toLowerCase();
   if (lower.includes('no significant') || lower.includes('no manual')) return null;
@@ -101,6 +95,11 @@ export function AdminDashboard() {
   const [activeDeviationFilter, setActiveDeviationFilter] = useState(null);
   const [activeDayFilter, setActiveDayFilter] = useState(null);
   const [drillSessionId, setDrillSessionId] = useState(null);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
+
+  const toggleGroupCollapse = (groupName) => {
+    setCollapsedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
+  };
 
   const hasActiveFilters = Boolean(
     activeRegionFilter || activeDeviationFilter || activeDayFilter
@@ -116,8 +115,8 @@ export function AdminDashboard() {
   const matchingPatientIds = useMemo(() => {
     const ids = new Set();
     patients.forEach((p) => {
-      const region = categorizeBodyRegion(getPatientAffectedBodyPart(p));
-      if (activeRegionFilter && region !== activeRegionFilter) return;
+      const group = getPatientConditionGroup(p);
+      if (activeRegionFilter && group !== activeRegionFilter) return;
 
       if (activeDeviationFilter) {
         const pSessions = sessions.filter((s) => s.patientId === p.id);
@@ -185,6 +184,24 @@ export function AdminDashboard() {
     () => attentionSessions.filter((s) => s.reviewStatus === 'Needs Review').length,
     [attentionSessions]
   );
+
+  // Group patients in triage by injury / condition category
+  const groupedAttentionSessions = useMemo(() => {
+    const map = new Map();
+    attentionSessions.forEach((session) => {
+      const patient = patients.find((p) => p.id === session.patientId);
+      const group = getPatientConditionGroup(
+        patient || { condition: session.condition, affectedBodyPart: session.affectedBodyPart }
+      );
+      if (!map.has(group)) map.set(group, []);
+      map.get(group).push(session);
+    });
+    return Array.from(map.entries()).map(([groupName, items]) => ({
+      groupName,
+      items,
+      needsReview: items.filter((i) => i.reviewStatus === 'Needs Review').length,
+    }));
+  }, [attentionSessions, patients]);
 
   // PATIENT-SPECIFIC analytics for the currently selected patient
   const selectedPatientSessions = useMemo(() => {
@@ -264,8 +281,8 @@ export function AdminDashboard() {
         );
         if (!hasDev) return;
       }
-      const region = categorizeBodyRegion(getPatientAffectedBodyPart(p));
-      counts[region] = (counts[region] || 0) + 1;
+      const group = getPatientConditionGroup(p);
+      counts[group] = (counts[group] || 0) + 1;
     });
     return Object.entries(counts).map(([region, count]) => ({ region, count }));
   }, [patients, sessions, activeDeviationFilter]);
@@ -275,10 +292,10 @@ export function AdminDashboard() {
     sessions.forEach((s) => {
       if (activeRegionFilter) {
         const p = patients.find((item) => item.id === s.patientId);
-        const region = categorizeBodyRegion(
-          s.affectedBodyPart || getPatientAffectedBodyPart(p)
+        const group = getPatientConditionGroup(
+          p || { condition: s.condition, affectedBodyPart: s.affectedBodyPart }
         );
-        if (region !== activeRegionFilter) return;
+        if (group !== activeRegionFilter) return;
       }
       (s.deviations || []).forEach((d) => {
         const cat = categorizeDeviation(d);
@@ -477,57 +494,103 @@ export function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {attentionSessions.map((session) => {
-                    const patient = patients.find((p) => p.id === session.patientId);
-                    const bodyPart =
-                      session.affectedBodyPart || getPatientAffectedBodyPart(patient);
-                    const isActive = selectedPatientId === session.patientId;
+                  {groupedAttentionSessions.map(({ groupName, items, needsReview }) => {
+                    const isCollapsed = Boolean(collapsedGroups[groupName]);
                     return (
-                      <tr
-                        key={session.id}
-                        onClick={() => selectPatient(session.patientId)}
-                        className={`cursor-pointer transition-colors ${
-                          isActive ? 'bg-primary/10' : 'hover:bg-app/70'
-                        }`}
-                      >
-                        <td className="py-3.5 pr-4">
-                          <p className="font-bold text-main">{session.patientName}</p>
-                          <p className="text-xs font-semibold text-primary">{session.patientId}</p>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-medium text-main">
-                            {session.condition || patient?.condition || '—'}
-                          </p>
-                          <p className="text-xs text-secondary">{bodyPart}</p>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-semibold text-main">{session.exerciseName}</p>
-                          <p className="text-xs text-secondary">
-                            {session.date} • {session.completedReps}/{session.prescribedReps} reps
-                          </p>
-                        </td>
-                        <td className="px-4 py-3.5 text-xs font-medium text-main">
-                          {session.romObservation}
-                        </td>
-                        <td className="max-w-[220px] px-4 py-3.5 text-xs text-secondary">
-                          {session.deviations?.[0] || 'None recorded'}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <StatusBadge status={mapReviewStatusKey(session.reviewStatus)} />
-                        </td>
-                        <td className="py-3.5 pl-4 text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenReview(session.patientId);
-                            }}
-                          >
-                            Review
-                          </Button>
-                        </td>
-                      </tr>
+                      <React.Fragment key={groupName}>
+                        <tr className="bg-muted/60">
+                          <td colSpan={7} className="px-4 py-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => toggleGroupCollapse(groupName)}
+                                className="inline-flex items-center gap-2 text-left text-xs font-extrabold uppercase tracking-wider text-main hover:text-primary"
+                              >
+                                {isCollapsed ? (
+                                  <ChevronRight className="h-4 w-4 text-primary" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4 text-primary" />
+                                )}
+                                <span>{groupName}</span>
+                                <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-bold text-primary border border-border">
+                                  {items.length} {items.length === 1 ? 'patient' : 'patients'}
+                                </span>
+                                {needsReview > 0 && (
+                                  <span className="rounded-full bg-adjust/15 px-2 py-0.5 text-[11px] font-bold text-adjust">
+                                    {needsReview} Needs Review
+                                  </span>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleRegion(groupName)}
+                                className="text-[11px] font-semibold text-primary hover:underline"
+                              >
+                                {activeRegionFilter === groupName
+                                  ? 'Clear category filter'
+                                  : 'Filter dashboard to category'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                        {!isCollapsed &&
+                          items.map((session) => {
+                            const patient = patients.find((p) => p.id === session.patientId);
+                            const bodyPart =
+                              session.affectedBodyPart || getPatientAffectedBodyPart(patient);
+                            const isActive = selectedPatientId === session.patientId;
+                            return (
+                              <tr
+                                key={session.id}
+                                onClick={() => selectPatient(session.patientId)}
+                                className={`cursor-pointer transition-colors ${
+                                  isActive ? 'bg-primary/10' : 'hover:bg-app/70'
+                                }`}
+                              >
+                                <td className="py-3.5 pl-6 pr-4">
+                                  <p className="font-bold text-main">{session.patientName}</p>
+                                  <p className="text-xs font-semibold text-primary">
+                                    {session.patientId}
+                                  </p>
+                                </td>
+                                <td className="px-4 py-3.5">
+                                  <p className="font-medium text-main">
+                                    {session.condition || patient?.condition || '—'}
+                                  </p>
+                                  <p className="text-xs text-secondary">{bodyPart}</p>
+                                </td>
+                                <td className="px-4 py-3.5">
+                                  <p className="font-semibold text-main">{session.exerciseName}</p>
+                                  <p className="text-xs text-secondary">
+                                    {session.date} • {session.completedReps}/
+                                    {session.prescribedReps} reps
+                                  </p>
+                                </td>
+                                <td className="px-4 py-3.5 text-xs font-medium text-main">
+                                  {session.romObservation}
+                                </td>
+                                <td className="max-w-[220px] px-4 py-3.5 text-xs text-secondary">
+                                  {session.deviations?.[0] || 'None recorded'}
+                                </td>
+                                <td className="px-4 py-3.5">
+                                  <StatusBadge status={mapReviewStatusKey(session.reviewStatus)} />
+                                </td>
+                                <td className="py-3.5 pl-4 text-right">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenReview(session.patientId);
+                                    }}
+                                  >
+                                    Review
+                                  </Button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>

@@ -20,6 +20,30 @@ export function getPatientAffectedBodyPart(patient) {
   return 'General Mobility';
 }
 
+export function getPatientConditionGroup(patient) {
+  if (!patient) return 'General Rehabilitation';
+  const combined = `${patient.condition || ''} ${getPatientAffectedBodyPart(patient)}`.toLowerCase();
+  if (combined.includes('knee') || combined.includes('acl') || combined.includes('tkr')) {
+    return 'Knee Rehabilitation';
+  }
+  if (combined.includes('shoulder') || combined.includes('rotator') || combined.includes('capsulitis')) {
+    return 'Shoulder Rehabilitation';
+  }
+  if (combined.includes('lumbar') || combined.includes('spine') || combined.includes('disc') || combined.includes('back') || combined.includes('neck')) {
+    return 'Spine & Lumbar Rehabilitation';
+  }
+  if (combined.includes('stroke') || combined.includes('neuro') || combined.includes('arm') || combined.includes('elbow')) {
+    return 'Neurological & Upper Limb Rehab';
+  }
+  if (combined.includes('hip')) {
+    return 'Hip Rehabilitation';
+  }
+  if (combined.includes('ankle') || combined.includes('foot') || combined.includes('gait')) {
+    return 'Ankle & Gait Rehabilitation';
+  }
+  return 'General Rehabilitation';
+}
+
 export function PatientProvider({ children }) {
   const [patients, setPatients] = useLocalStorage('therapose_patients_v1', DEMO_PATIENTS);
   const [selectedPatientId, setSelectedPatientId] = useLocalStorage(
