@@ -4,7 +4,64 @@ import { X, LogOut, ShieldCheck } from 'lucide-react';
 import { TheraposeLogo } from '@/components/common/TheraposeLogo';
 import { cn } from '@/lib/utils';
 
-export function Sidebar({ items, roleLabel, user, onLogout, mobileOpen, onCloseMobile }) {
+export function Sidebar({ items, groups, roleLabel, user, onLogout, mobileOpen, onCloseMobile }) {
+  const renderNavItem = (item) => {
+    const Icon = item.icon;
+    return (
+      <li key={item.to}>
+        <NavLink
+          to={item.to}
+          onClick={onCloseMobile}
+          className={({ isActive }) =>
+            cn(
+              'group flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors',
+              isActive
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-secondary hover:bg-muted hover:text-main'
+            )
+          }
+        >
+          {({ isActive }) => (
+            <>
+              <Icon
+                className={cn(
+                  'h-4 w-4 shrink-0',
+                  isActive ? 'text-primary-foreground' : 'text-secondary group-hover:text-main'
+                )}
+                aria-hidden="true"
+              />
+              <span className="truncate">{item.label}</span>
+              {item.badge && (
+                <span
+                  className={cn(
+                    'ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
+                    isActive
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-ai/15 text-ai'
+                  )}
+                >
+                  {item.badge}
+                </span>
+              )}
+              {item.optional && !item.badge && (
+                <span
+                  className={cn(
+                    'ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+                    isActive
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-muted text-secondary'
+                  )}
+                >
+                  Ext
+                </span>
+              )}
+            </>
+          )}
+        </NavLink>
+      </li>
+    );
+  };
+
   const sidebarBody = (
     <div className="flex h-full flex-col border-r border-border bg-card">
       {/* Brand header */}
@@ -33,52 +90,20 @@ export function Sidebar({ items, roleLabel, user, onLogout, mobileOpen, onCloseM
 
       {/* Navigation items */}
       <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-4">
-        <ul className="space-y-1">
-          {items.map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  onClick={onCloseMobile}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
-                      isActive
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-secondary hover:bg-muted hover:text-main'
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Icon
-                        className={cn(
-                          'h-5 w-5 shrink-0',
-                          isActive ? 'text-primary-foreground' : 'text-secondary group-hover:text-main'
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.label}</span>
-                      {item.badge && (
-                        <span
-                          className={cn(
-                            'ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
-                            isActive
-                              ? 'bg-primary-foreground/20 text-primary-foreground'
-                              : 'bg-ai/15 text-ai'
-                          )}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
+        {groups ? (
+          <div className="space-y-5">
+            {groups.map((group) => (
+              <div key={group.section}>
+                <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-secondary/80">
+                  {group.section}
+                </p>
+                <ul className="space-y-1">{group.items.map(renderNavItem)}</ul>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <ul className="space-y-1">{(items || []).map(renderNavItem)}</ul>
+        )}
       </nav>
 
       {/* Signed-in user footer */}

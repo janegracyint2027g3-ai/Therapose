@@ -2,15 +2,13 @@ import React, { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Sidebar } from '@/components/navigation/Sidebar';
 import { Header } from '@/components/navigation/Header';
-import { ADMIN_NAV_ITEMS, PATIENT_NAV_ITEMS } from '@/components/navigation/navConfig';
+import { ADMIN_NAV_GROUPS, PATIENT_NAV_ITEMS } from '@/components/navigation/navConfig';
 import { useAuth } from '@/contexts/AuthContext';
 
 export function DashboardLayout({ role }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, login, logout } = useAuth();
   const navigate = useNavigate();
-
-  const navItems = role === 'admin' ? ADMIN_NAV_ITEMS : PATIENT_NAV_ITEMS;
 
   const handleLogout = () => {
     logout();
@@ -30,7 +28,8 @@ export function DashboardLayout({ role }) {
       </a>
 
       <Sidebar
-        items={navItems}
+        items={role === 'patient' ? PATIENT_NAV_ITEMS : undefined}
+        groups={role === 'admin' ? ADMIN_NAV_GROUPS : undefined}
         roleLabel={role}
         user={user}
         onLogout={handleLogout}

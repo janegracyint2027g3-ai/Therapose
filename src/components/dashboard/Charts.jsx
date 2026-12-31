@@ -136,3 +136,74 @@ export function SensorTelemetryChart({ data }) {
     </div>
   );
 }
+
+export function RomProgressChart({ data }) {
+  const { chartColors } = useTheme();
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <XAxis dataKey="label" stroke={chartColors.secondary} fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis stroke={chartColors.secondary} fontSize={12} tickLine={false} axisLine={false} unit="°" />
+          <Tooltip content={<CustomTooltip />} />
+          <Legend wrapperStyle={{ fontSize: '12px' }} />
+          <Line
+            type="monotone"
+            dataKey="measuredRom"
+            name="Measured ROM (°)"
+            stroke={chartColors.primary}
+            strokeWidth={2.5}
+            dot={{ r: 4 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="prescribedRom"
+            name="Prescribed Target (°)"
+            stroke={chartColors.secondary}
+            strokeDasharray="5 5"
+            strokeWidth={2}
+            dot={{ r: 3 }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function RepetitionPerformanceChart({ data }) {
+  const { chartColors } = useTheme();
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <XAxis dataKey="label" stroke={chartColors.secondary} fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis stroke={chartColors.secondary} fontSize={12} tickLine={false} axisLine={false} />
+          <Tooltip content={<CustomTooltip />} />
+          <Legend wrapperStyle={{ fontSize: '12px' }} />
+          <Bar dataKey="prescribedReps" name="Prescribed Reps" fill={chartColors.grid} radius={[6, 6, 0, 0]} />
+          <Bar dataKey="completedReps" name="Completed Reps" fill={chartColors.primary} radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function DeviationTrendChart({ data }) {
+  const { chartColors } = useTheme();
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <XAxis dataKey="label" stroke={chartColors.secondary} fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis stroke={chartColors.secondary} fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+          <Tooltip content={<CustomTooltip />} />
+          <Legend wrapperStyle={{ fontSize: '12px' }} />
+          <Bar dataKey="deviations" name="Detected Deviations" fill={chartColors.adjust} radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

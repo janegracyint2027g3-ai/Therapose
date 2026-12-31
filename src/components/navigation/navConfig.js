@@ -1,41 +1,66 @@
-import React from 'react';
 import {
   LayoutDashboard,
   Users,
-  ScanLine,
-  Dumbbell,
+  FileUp,
   ClipboardList,
-  Activity,
+  Camera,
+  Dumbbell,
+  History,
+  ScanLine,
   FileImage,
-  CalendarDays,
   FileBarChart2,
+  CalendarDays,
   Bell,
   Settings,
   UserCircle2,
-  Camera,
   TrendingUp,
   Watch,
-  Video,
-  History,
-  FileUp,
 } from 'lucide-react';
 
-export const ADMIN_NAV_ITEMS = [
-  { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
-  { label: 'Patients', to: '/admin/patients', icon: Users },
-  { label: 'Clinical Reports & Uploads', to: '/admin/clinical-reports', icon: FileUp },
-  { label: 'AI Analysis', to: '/admin/ai-analysis', icon: ScanLine },
-  { label: 'Video Analysis', to: '/admin/video-analysis', icon: Video },
-  { label: 'Video History', to: '/admin/video-history', icon: History },
-  { label: 'Exercise Management', to: '/admin/exercises', icon: Dumbbell },
-  { label: 'Rehabilitation Plans', to: '/admin/rehab-plans', icon: ClipboardList },
-  { label: 'IoT Monitoring', to: '/admin/iot-monitoring', icon: Activity },
-  { label: 'X-ray Analysis', to: '/admin/xray-analysis', icon: FileImage },
-  { label: 'Appointments', to: '/admin/appointments', icon: CalendarDays },
-  { label: 'Reports', to: '/admin/reports', icon: FileBarChart2 },
-  { label: 'Notifications', to: '/admin/notifications', icon: Bell, badge: '3' },
-  { label: 'Settings', to: '/admin/settings', icon: Settings },
+export const ADMIN_NAV_GROUPS = [
+  {
+    section: 'OVERVIEW',
+    items: [
+      { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
+    ],
+  },
+  {
+    section: 'PATIENT MANAGEMENT',
+    items: [
+      { label: 'Patients', to: '/admin/patients', icon: Users },
+      { label: 'Clinical Reports & Uploads', to: '/admin/clinical-reports', icon: FileUp },
+      { label: 'Rehabilitation Plans', to: '/admin/rehab-plans', icon: ClipboardList },
+    ],
+  },
+  {
+    section: 'EXERCISE MONITORING',
+    items: [
+      { label: 'Live Exercise Analysis', to: '/admin/live-analysis', icon: Camera },
+      { label: 'Exercise Management', to: '/admin/exercises', icon: Dumbbell },
+      { label: 'Session History', to: '/admin/session-history', icon: History },
+      { label: 'IoT Monitoring', to: '/admin/iot-monitoring', icon: Watch, optional: true },
+    ],
+  },
+  {
+    section: 'CLINICAL REVIEW',
+    items: [
+      { label: 'Movement Assessment', to: '/admin/movement-assessment', icon: ScanLine },
+      { label: 'X-ray Analysis', to: '/admin/xray-analysis', icon: FileImage },
+      { label: 'Progress Reports', to: '/admin/reports', icon: FileBarChart2 },
+      { label: 'Appointments', to: '/admin/appointments', icon: CalendarDays },
+      { label: 'Notifications', to: '/admin/notifications', icon: Bell, badge: '3' },
+    ],
+  },
+  {
+    section: 'ADMINISTRATION',
+    items: [
+      { label: 'Settings', to: '/admin/settings', icon: Settings },
+    ],
+  },
 ];
+
+// Flat alias retained for compatibility
+export const ADMIN_NAV_ITEMS = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
 
 export const PATIENT_NAV_ITEMS = [
   { label: 'Dashboard', to: '/patient/dashboard', icon: LayoutDashboard },

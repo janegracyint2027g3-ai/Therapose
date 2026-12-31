@@ -1,247 +1,329 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
   Activity,
-  ScanLine,
   ClipboardCheck,
+  AlertTriangle,
   CalendarDays,
   ArrowRight,
   Clock,
-  ChevronRight,
-  Video,
+  Camera,
+  FileUp,
+  ScanLine,
 } from 'lucide-react';
-import { StatCard, DemoBanner, PageHeader } from '@/components/common/StatCard';
+import { StatCard, PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { AdminWeeklyActivityChart } from '@/components/dashboard/Charts';
 import {
-  DEMO_PATIENTS,
-  WEEKLY_ACTIVITY_ADMIN,
-  DEMO_APPOINTMENTS,
-} from '@/services/demoData';
+  AdminWeeklyActivityChart,
+  RomProgressChart,
+  DeviationTrendChart,
+} from '@/components/dashboard/Charts';
+import { WEEKLY_ACTIVITY_ADMIN, DEMO_APPOINTMENTS } from '@/services/demoData';
+import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import { useClinicalData } from '@/contexts/ClinicalDataContext';
+
+function mapReviewStatusKey(status) {
+  if (status === 'Needs Review') return 'needs_review';
+  if (status === 'Reviewed') return 'reviewed';
+  return 'monitoring';
+}
 
 export function AdminDashboard() {
+  const navigate = useNavigate();
+  const { patients, selectPatient } = usePatient();
+  const { sessions, prescriptions, activities } = useClinicalData();
+
+  const reviewedCount = useMemo(
+    () => sessions.filter((s) => s.reviewStatus === 'Reviewed').length,
+    [sessions]
+  );
+
+  const attentionSessions = useMemo(() => {
+    const priority = { 'Needs Review': 0, Monitoring: 1, Reviewed: 2 };
+    const latestByPatient = new Map();
+    sessions.forEach((s) => {
+      if (!latestByPatient.has(s.patientId)) {
+        latestByPatient.set(s.patientId, s);
+      }
+    });
+    return Array.from(latestByPatient.values()).sort(
+      (a, b) => (priority[a.reviewStatus] ?? 3) - (priority[b.reviewStatus] ?? 3)
+    );
+  }, [sessions]);
+
+  const needsReviewCount = useMemo(
+    () => attentionSessions.filter((s) => s.reviewStatus === 'Needs Review').length,
+    [attentionSessions]
+  );
+
+  const romChartData = useMemo(() => {
+    return [...sessions]
+      .reverse()
+      .slice(-6)
+      .map((s) => ({
+        label: `${s.patientId} (${s.date.slice(5)})`,
+        measuredRom: s.measuredRomDeg || 0,
+        prescribedRom: s.prescribedRomDeg || 0,
+      }));
+  }, [sessions]);
+
+  const deviationChartData = useMemo(() => {
+    return [...sessions]
+      .reverse()
+      .slice(-6)
+      .map((s) => ({
+        label: `${s.patientName.split(' ')[0]} (${s.date.slice(5)})`,
+        deviations: s.deviations?.filter((d) => !d.toLowerCase().includes('no significant')).length || 0,
+      }));
+  }, [sessions]);
+
+  const handleOpenReview = (patientId) => {
+    selectPatient(patientId);
+    navigate('/admin/movement-assessment');
+  };
+
   return (
     <div className="space-y-6">
-      <DemoBanner />
-
       <PageHeader
         title="Clinical Overview"
-        description="Monitor active rehabilitation sessions, AI posture assessments, and patient progress across your caseload."
+        description="Monitor patient rehabilitation sessions, review movement deviations against prescribed ROM targets, and manage clinical workflows."
         actions={
           <>
-            <Link to="/admin/video-analysis">
-              <Button variant="ai">
-                <Video className="h-4 w-4" aria-hidden="true" />
-                <span>Video Analysis</span>
+            <Link to="/admin/live-analysis">
+              <Button>
+                <Camera className="h-4 w-4" aria-hidden="true" />
+                <span>Live Exercise Analysis</span>
               </Button>
             </Link>
-            <Link to="/admin/ai-analysis">
+            <Link to="/admin/clinical-reports">
               <Button variant="outline">
-                <ScanLine className="h-4 w-4" aria-hidden="true" />
-                <span>AI Posture</span>
+                <FileUp className="h-4 w-4" aria-hidden="true" />
+                <span>Clinical Uploads</span>
               </Button>
             </Link>
             <Link to="/admin/patients">
-              <Button>
+              <Button variant="outline">
                 <Users className="h-4 w-4" aria-hidden="true" />
-                <span>Manage Patients</span>
+                <span>Patients</span>
               </Button>
             </Link>
           </>
         }
       />
 
-      {/* KPI cards */}
+      {/* Clinical Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Total Patients"
-          value="128"
-          trend="+12%"
-          subtitle="this month (demo)"
+          value={patients.length}
+          subtitle="Active physiotherapy caseload"
           icon={Users}
           accent="primary"
         />
         <StatCard
-          title="Active Rehab Sessions"
-          value="34"
-          trend="91% on track"
-          subtitle="scheduled today"
+          title="Active Rehabilitation Sessions"
+          value={prescriptions.length}
+          subtitle="Configured exercise protocols"
           icon={Activity}
           accent="correct"
         />
         <StatCard
-          title="AI Assessments"
-          value="214"
-          trend="+28 this week"
-          subtitle="simulated pose reviews"
-          icon={ScanLine}
+          title="Exercise Sessions Reviewed"
+          value={`${reviewedCount} / ${sessions.length}`}
+          subtitle="Clinician-verified assessments"
+          icon={ClipboardCheck}
           accent="ai"
         />
         <StatCard
-          title="Pending Reviews"
-          value="7"
-          subtitle="1 unsafe movement alert"
-          icon={ClipboardCheck}
+          title="Patients Requiring Attention"
+          value={needsReviewCount}
+          subtitle="Movement deviations flagged for review"
+          icon={AlertTriangle}
           accent="adjust"
         />
       </div>
 
-      {/* Main grid: Chart + Upcoming Appointments */}
+      {/* Prominent Section: Patients Requiring Attention */}
+      <Card className="border-primary/25">
+        <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Patients Requiring Attention</CardTitle>
+            <CardDescription>
+              Recent exercise sessions prioritized by physiotherapist review status, detected movement deviations, and ROM observations against prescribed reference values.
+            </CardDescription>
+          </div>
+          <Link to="/admin/movement-assessment">
+            <Button variant="outline" size="sm">
+              <ScanLine className="h-4 w-4" aria-hidden="true" />
+              <span>Open Movement Assessment</span>
+            </Button>
+          </Link>
+        </CardHeader>
+        <CardContent className="pt-4">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs font-semibold uppercase tracking-wider text-secondary">
+                  <th className="py-3 pr-4">Patient</th>
+                  <th className="px-4 py-3">Diagnosis & Affected Part</th>
+                  <th className="px-4 py-3">Latest Session</th>
+                  <th className="px-4 py-3">Detected Movement Deviations</th>
+                  <th className="px-4 py-3">ROM vs Reference</th>
+                  <th className="px-4 py-3">Review Status</th>
+                  <th className="py-3 pl-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {attentionSessions.map((session) => {
+                  const patient = patients.find((p) => p.id === session.patientId);
+                  const bodyPart =
+                    session.affectedBodyPart || getPatientAffectedBodyPart(patient);
+                  return (
+                    <tr key={session.id} className="transition-colors hover:bg-app/70">
+                      <td className="py-3.5 pr-4">
+                        <p className="font-bold text-main">{session.patientName}</p>
+                        <p className="text-xs font-semibold text-primary">{session.patientId}</p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-medium text-main">
+                          {session.condition || patient?.condition || '—'}
+                        </p>
+                        <p className="text-xs text-secondary">{bodyPart}</p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-main">{session.exerciseName}</p>
+                        <p className="text-xs text-secondary">
+                          {session.date} • {session.time}
+                        </p>
+                      </td>
+                      <td className="max-w-[230px] px-4 py-3.5 text-xs text-secondary">
+                        {session.deviations?.[0] || 'None recorded'}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs font-medium text-main">
+                        {session.romObservation}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <StatusBadge status={mapReviewStatusKey(session.reviewStatus)} />
+                      </td>
+                      <td className="py-3.5 pl-4 text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenReview(session.patientId)}
+                        >
+                          Review
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Rehabilitation Activity Analytics */}
       <div className="grid gap-6 xl:grid-cols-12">
-        <Card className="xl:col-span-8">
-          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>Weekly Rehabilitation Activity</CardTitle>
-              <CardDescription>Completed patient sessions vs. simulated AI assessments</CardDescription>
-            </div>
-            <StatusBadge status="ai" label="Demo Analytics" />
+        <Card className="xl:col-span-6">
+          <CardHeader>
+            <CardTitle>Weekly Exercise Session Activity</CardTitle>
+            <CardDescription>Completed sessions vs. reviewed assessments</CardDescription>
           </CardHeader>
           <CardContent>
             <AdminWeeklyActivityChart data={WEEKLY_ACTIVITY_ADMIN} />
           </CardContent>
         </Card>
 
-        <Card className="xl:col-span-4">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Upcoming Appointments</CardTitle>
-              <CardDescription>Next scheduled consultations</CardDescription>
-            </div>
-            <CalendarDays className="h-5 w-5 text-primary" aria-hidden="true" />
+        <Card className="xl:col-span-6">
+          <CardHeader>
+            <CardTitle>ROM Progress vs. Prescribed Reference</CardTitle>
+            <CardDescription>Measured joint ROM compared against clinician target values</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {DEMO_APPOINTMENTS.slice(0, 3).map((apt) => (
-              <div
-                key={apt.id}
-                className="rounded-xl border border-border bg-app/60 p-3.5 transition-colors hover:bg-muted/60"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-main">{apt.patientName}</p>
-                    <p className="text-xs text-secondary">{apt.type}</p>
-                  </div>
-                  <StatusBadge status={apt.status} showIcon={false} />
-                </div>
-                <div className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-secondary">
-                  <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  <span>
-                    {apt.date} • {apt.time}
-                  </span>
-                </div>
-              </div>
-            ))}
-            <Link to="/admin/appointments" className="block pt-1">
-              <Button variant="outline" className="w-full">
-                <span>View Full Calendar</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Link>
+          <CardContent>
+            <RomProgressChart data={romChartData} />
           </CardContent>
         </Card>
       </div>
 
-      {/* Patient Progress Overview & Recent Activity */}
+      {/* Movement Deviation Trends + Recent Patient Activity + Compact Appointments */}
       <div className="grid gap-6 xl:grid-cols-12">
-        <Card className="xl:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Patient Progress Overview</CardTitle>
-              <CardDescription>Recovery milestones and posture safety status</CardDescription>
-            </div>
-            <Link
-              to="/admin/patients"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-            >
-              <span>All patients</span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
+        <Card className="xl:col-span-4">
+          <CardHeader>
+            <CardTitle>Movement Deviation Trends</CardTitle>
+            <CardDescription>Flagged posture or compensatory observations per session</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {DEMO_PATIENTS.slice(0, 4).map((p) => (
-              <div
-                key={p.id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-app/50 p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-bold text-main">{p.name}</p>
-                    <span className="text-xs text-secondary">({p.age} yrs)</span>
-                    <StatusBadge status={p.postureStatus} />
-                  </div>
-                  <p className="text-xs text-secondary">
-                    {p.condition} • {p.stage}
-                  </p>
-                </div>
-                <div className="w-full sm:w-44">
-                  <div className="mb-1 flex justify-between text-xs font-semibold">
-                    <span className="text-secondary">Recovery</span>
-                    <span className="text-main">{p.progress}%</span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={`h-full rounded-full ${
-                        p.postureStatus === 'unsafe'
-                          ? 'bg-unsafe'
-                          : p.postureStatus === 'adjust'
-                            ? 'bg-adjust'
-                            : 'bg-primary'
-                      }`}
-                      style={{ width: `${p.progress}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
+          <CardContent>
+            <DeviationTrendChart data={deviationChartData} />
           </CardContent>
         </Card>
 
         <Card className="xl:col-span-5">
           <CardHeader>
             <CardTitle>Recent Patient Activity</CardTitle>
-            <CardDescription>Latest simulated session & safety events</CardDescription>
+            <CardDescription>
+              Latest clinical uploads, completed sessions, reviews, and plan updates
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {[
-              {
-                name: 'Karthik Venkataraman',
-                event: 'AI alert: Lumbar rounding detected during reach',
-                time: '18 mins ago',
-                status: 'unsafe',
-              },
-              {
-                name: 'Ramesh Krishnan',
-                event: 'Completed Seated Knee Extension (91% alignment)',
-                time: '1 hour ago',
-                status: 'correct',
-              },
-              {
-                name: 'Lakshmi Narayanan',
-                event: 'Shoulder wall slide showed mild shrug above 90°',
-                time: '3 hours ago',
-                status: 'adjust',
-              },
-              {
-                name: 'Ananya Deshmukh',
-                event: 'Wearable IMU synced 32 minutes of balance data',
-                time: 'Today, 07:45 AM',
-                status: 'ai',
-              },
-            ].map((item, idx) => (
+            {activities.slice(0, 5).map((item) => (
               <div
-                key={idx}
-                className="flex items-start justify-between gap-3 rounded-xl border border-border bg-app/50 p-3.5"
+                key={item.id}
+                className="flex items-start justify-between gap-3 rounded-xl border border-border bg-app/60 p-3.5"
               >
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-main">{item.name}</p>
-                  <p className="text-xs text-secondary">{item.event}</p>
-                  <p className="text-[11px] font-medium text-secondary">{item.time}</p>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-bold text-main">
+                    {item.patientName}{' '}
+                    <span className="text-xs font-semibold text-primary">({item.patientId})</span>
+                  </p>
+                  <p className="text-xs font-semibold text-main">{item.title}</p>
+                  <p className="text-xs text-secondary">{item.detail}</p>
+                  <p className="text-[11px] font-medium text-secondary">{item.timestamp}</p>
                 </div>
-                <StatusBadge status={item.status} showIcon={false} className="shrink-0" />
+                <StatusBadge
+                  status={mapReviewStatusKey(item.reviewStatus)}
+                  showIcon={false}
+                  className="shrink-0"
+                />
               </div>
             ))}
+          </CardContent>
+        </Card>
+
+        {/* Compact, secondary prominence Upcoming Appointments */}
+        <Card className="xl:col-span-3">
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="text-base">Upcoming Appointments</CardTitle>
+              <CardDescription className="text-xs">Scheduled follow-ups</CardDescription>
+            </div>
+            <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {DEMO_APPOINTMENTS.slice(0, 3).map((apt) => (
+              <div
+                key={apt.id}
+                className="rounded-xl border border-border bg-app/60 p-3"
+              >
+                <p className="text-xs font-bold text-main">{apt.patientName}</p>
+                <p className="text-[11px] text-secondary">{apt.type}</p>
+                <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-secondary">
+                  <Clock className="h-3 w-3 text-primary" aria-hidden="true" />
+                  <span>
+                    {apt.date} • {apt.time}
+                  </span>
+                </p>
+              </div>
+            ))}
+            <Link to="/admin/appointments" className="block pt-1">
+              <Button variant="outline" size="sm" className="w-full">
+                <span>View Calendar</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
           </CardContent>
         </Card>
       </div>

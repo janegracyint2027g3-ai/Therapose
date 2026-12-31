@@ -78,6 +78,21 @@ const STATUS_MAP = {
     icon: Sparkles,
     classes: 'bg-ai/12 text-ai border-ai/30',
   },
+  needs_review: {
+    label: 'Needs Review',
+    icon: AlertTriangle,
+    classes: 'bg-adjust/12 text-adjust border-adjust/30',
+  },
+  reviewed: {
+    label: 'Reviewed',
+    icon: CheckCircle2,
+    classes: 'bg-correct/12 text-correct border-correct/30',
+  },
+  monitoring: {
+    label: 'Monitoring',
+    icon: Clock,
+    classes: 'bg-primary/12 text-primary border-primary/30',
+  },
 };
 
 export function StatusBadge({ status = 'correct', label, className, showIcon = true }) {

@@ -29,6 +29,7 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal, EmptyState } from '@/components/common/Modal';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import { useClinicalData } from '@/contexts/ClinicalDataContext';
 import { cn } from '@/lib/utils';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -338,6 +339,7 @@ function DocumentUploadCard({
 
 export function ClinicalReportsPage() {
   const { patients, selectedPatientId, selectedPatient, selectPatient } = usePatient();
+  const { logActivity } = useClinicalData();
 
   // Persisted metadata & patient associations across reloads
   const [savedReports, setSavedReports] = useLocalStorage('therapose_clinical_reports_v1', []);
@@ -564,6 +566,15 @@ export function ClinicalReportsPage() {
         return [...recordsToUpsert, ...remaining];
       });
     }
+
+    logActivity({
+      type: 'report_uploaded',
+      patientId: patientInfo.patientId.trim(),
+      patientName: patientInfo.patientName.trim(),
+      title: 'New clinical report uploaded',
+      detail: `${activeDocs.length} clinical document${activeDocs.length === 1 ? '' : 's'} saved for ${patientInfo.patientName.trim()}.`,
+      reviewStatus: 'Reviewed',
+    });
 
     showNotification(
       'success',

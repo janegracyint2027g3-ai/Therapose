@@ -1,88 +1,94 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Dumbbell,
-  Clock,
-  Repeat,
   Search,
-  UserCheck,
   CheckCircle2,
   ShieldAlert,
   PlayCircle,
+  SlidersHorizontal,
+  Ruler,
+  Repeat,
+  AlertTriangle,
+  UserCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PageHeader, DemoBanner } from '@/components/common/StatCard';
+import { PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal } from '@/components/common/Modal';
-import { DEMO_EXERCISES } from '@/services/demoData';
 import { usePatient } from '@/contexts/PatientContext';
+import {
+  useClinicalData,
+  EXERCISE_CATEGORIES,
+} from '@/contexts/ClinicalDataContext';
 
 export function ExercisesPage({ role = 'admin' }) {
-  const { patients, selectedPatient, selectedPatientId, updatePatient } = usePatient();
-  const [exercises, setExercises] = useState(DEMO_EXERCISES);
+  const { selectedPatient } = usePatient();
+  const { exercises, updateExerciseConfig, prescriptions } = useClinicalData();
+
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [selectedEx, setSelectedEx] = useState(null);
-  const [assignPatientId, setAssignPatientId] = useState(selectedPatientId);
+  const [editMin, setEditMin] = useState(0);
+  const [editMax, setEditMax] = useState(115);
+  const [editRom, setEditRom] = useState('');
+  const [editReps, setEditReps] = useState(10);
   const [toast, setToast] = useState('');
 
-  useEffect(() => {
-    setAssignPatientId(selectedPatientId);
-  }, [selectedPatientId]);
-
-  const categories = ['All', ...Array.from(new Set(exercises.map((e) => e.category)))];
+  const categories = ['All', ...EXERCISE_CATEGORIES];
 
   const filtered = useMemo(() => {
     return exercises.filter((e) => {
       const matchesCat = category === 'All' || e.category === category;
+      const q = search.toLowerCase();
       const matchesSearch =
-        e.name.toLowerCase().includes(search.toLowerCase()) ||
-        e.category.toLowerCase().includes(search.toLowerCase());
+        e.name.toLowerCase().includes(q) ||
+        e.category.toLowerCase().includes(q) ||
+        e.targetBodyPart.toLowerCase().includes(q);
       return matchesCat && matchesSearch;
     });
   }, [exercises, category, search]);
 
-  const showToast = (msg) => {
-    setToast(msg);
+  const openExerciseModal = (ex) => {
+    setSelectedEx(ex);
+    setEditMin(ex.referenceAngleMin);
+    setEditMax(ex.referenceAngleMax);
+    setEditRom(ex.prescribedRom);
+    setEditReps(ex.defaultReps);
+  };
+
+  const handleSaveConfig = (e) => {
+    e.preventDefault();
+    if (!selectedEx) return;
+    updateExerciseConfig(selectedEx.id, {
+      referenceAngleMin: Number(editMin) || 0,
+      referenceAngleMax: Number(editMax) || 0,
+      prescribedRom: editRom.trim() || `${editMin}° – ${editMax}°`,
+      defaultReps: Number(editReps) || 10,
+    });
+    setToast(`Updated reference configuration for "${selectedEx.name}".`);
+    setSelectedEx(null);
     setTimeout(() => setToast(''), 3500);
   };
 
-  const handleAssign = () => {
-    const p = patients.find((item) => item.id === assignPatientId);
-    if (p && selectedEx) {
-      updatePatient(p.id, (prev) => ({
-        ...prev,
-        assignedExercises: prev.assignedExercises?.includes(selectedEx.id)
-          ? prev.assignedExercises
-          : [...(prev.assignedExercises || []), selectedEx.id],
-      }));
-    }
-    showToast(`Assigned "${selectedEx?.name}" to ${p?.name}.`);
-    setSelectedEx(null);
-  };
-
-  const toggleComplete = (id) => {
-    setExercises((prev) =>
-      prev.map((e) =>
-        e.id === id ? { ...e, status: e.status === 'completed' ? 'pending' : 'completed' } : e
-      )
+  const assignedExerciseIds = useMemo(() => {
+    if (!selectedPatient) return new Set();
+    return new Set(
+      prescriptions
+        .filter((rx) => rx.patientId === selectedPatient.id)
+        .map((rx) => rx.exerciseId)
     );
-    showToast('Exercise status updated for today.');
-  };
+  }, [prescriptions, selectedPatient]);
 
   return (
     <div className="space-y-6">
-      <DemoBanner />
-
       <PageHeader
         title={role === 'admin' ? 'Exercise Management' : 'My Exercises'}
         description={
-          role === 'admin' && selectedPatient
-            ? `Active patient: ${selectedPatient.name} (${selectedPatient.id}) — browse exercises and manage assignments.`
-            : role === 'admin'
-            ? 'Browse the guided physiotherapy library, inspect instructions, and assign exercises to patients.'
-            : 'Follow your personalized daily exercises with simple step-by-step instructions and safety tips.'
+          role === 'admin'
+            ? 'Clinical physiotherapy exercise library organized by rehabilitation specialty, movement stages, reference angles, and compensatory movements.'
+            : 'Follow your personalized daily exercises with clear movement stages and safety tips.'
         }
         badge={
           role === 'admin' && selectedPatient ? (
@@ -93,11 +99,17 @@ export function ExercisesPage({ role = 'admin' }) {
           ) : null
         }
         actions={
-          role === 'patient' && (
+          role === 'patient' ? (
             <Link to="/patient/ai-assistant">
               <Button variant="ai">
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
                 <span>Start AI Exercise Assistant</span>
+              </Button>
+            </Link>
+          ) : (
+            <Link to="/admin/rehab-plans">
+              <Button variant="outline">
+                <span>Prescribe in Rehab Plans</span>
               </Button>
             </Link>
           )
@@ -114,148 +126,233 @@ export function ExercisesPage({ role = 'admin' }) {
         </div>
       )}
 
-      {/* Filters */}
-      <Card className="p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search exercises by name or focus area…"
-              className="h-11 w-full rounded-xl border border-border bg-app pl-10 pr-4 text-sm text-main"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                  category === cat
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+      {/* Search & Category Filters */}
+      <Card className="p-4 space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search exercises by name, body part, or rehabilitation category…"
+            className="h-11 w-full rounded-xl border border-border bg-app pl-10 pr-4 text-sm text-main focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                category === cat
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
       </Card>
 
-      {/* Cards grid */}
+      {/* Exercise Library Grid */}
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((ex) => (
-          <Card key={ex.id} className="flex flex-col hover:shadow-card-hover">
-            <CardHeader>
-              <div className="mb-2 flex items-start justify-between gap-2">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/12 text-primary">
-                  <Dumbbell className="h-5 w-5" aria-hidden="true" />
+        {filtered.map((ex) => {
+          const isAssigned = role === 'admin' && assignedExerciseIds.has(ex.id);
+          return (
+            <Card key={ex.id} className="flex flex-col hover:shadow-card-hover">
+              <CardHeader className="pb-3">
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                    <Dumbbell className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isAssigned && <StatusBadge status="reviewed" label="Prescribed" />}
+                    <span className="rounded-full border border-border bg-app px-2.5 py-1 text-[11px] font-semibold text-secondary">
+                      {ex.targetBodyPart}
+                    </span>
+                  </div>
                 </div>
-                <StatusBadge
-                  status={role === 'patient' ? ex.status : ex.difficulty === 'Easy' ? 'correct' : 'adjust'}
-                  label={role === 'patient' ? undefined : ex.difficulty}
-                />
-              </div>
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                <span>{ex.name}</span>
-                {role === 'admin' && selectedPatient?.assignedExercises?.includes(ex.id) && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                    Assigned
-                  </span>
-                )}
-              </CardTitle>
-              <CardDescription>{ex.category}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-4">
-              <p className="text-sm text-secondary">{ex.description}</p>
-              <div className="grid grid-cols-2 gap-2.5 text-xs font-semibold">
-                <div className="flex items-center gap-1.5 rounded-xl bg-app px-3 py-2 text-main">
-                  <Clock className="h-4 w-4 text-primary" />
-                  <span>{ex.duration}</span>
+                <CardTitle className="text-base">{ex.name}</CardTitle>
+                <CardDescription className="text-xs font-semibold text-primary">
+                  {ex.category}
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="flex flex-1 flex-col gap-3.5 pt-0">
+                <p className="text-xs leading-relaxed text-secondary">{ex.description}</p>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl border border-border bg-app p-2.5">
+                    <span className="flex items-center gap-1 text-secondary">
+                      <Ruler className="h-3.5 w-3.5 text-primary" /> Ref ROM
+                    </span>
+                    <p className="mt-0.5 font-bold text-main">{ex.prescribedRom}</p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-app p-2.5">
+                    <span className="flex items-center gap-1 text-secondary">
+                      <Repeat className="h-3.5 w-3.5 text-primary" /> Default
+                    </span>
+                    <p className="mt-0.5 font-bold text-main">
+                      {ex.defaultSets} × {ex.defaultReps} reps
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 rounded-xl bg-app px-3 py-2 text-main">
-                  <Repeat className="h-4 w-4 text-ai" />
-                  <span>{ex.reps}</span>
+
+                <div className="rounded-xl border border-border bg-app/60 p-3 text-xs space-y-1">
+                  <p className="font-bold text-main">Compensatory Movements to Monitor:</p>
+                  <ul className="list-disc pl-4 text-secondary space-y-0.5">
+                    {ex.compensatoryMovements.slice(0, 2).map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-              <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                <Button variant="outline" className="flex-1" onClick={() => setSelectedEx(ex)}>
-                  {role === 'admin' ? 'View & Assign' : 'Instructions'}
-                </Button>
-                {role === 'patient' && (
+
+                <div className="mt-auto pt-1">
                   <Button
-                    variant={ex.status === 'completed' ? 'correct' : 'default'}
-                    onClick={() => toggleComplete(ex.id)}
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => openExerciseModal(ex)}
                   >
-                    {ex.status === 'completed' ? 'Done ✓' : 'Mark Done'}
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {role === 'admin'
+                        ? 'Inspect & Manage Reference Config'
+                        : 'View Movement Stages'}
+                    </span>
                   </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
-      {/* Exercise details & assign modal */}
+      {/* Exercise Details & Reference Configuration Modal */}
       <Modal
         open={Boolean(selectedEx)}
         onClose={() => setSelectedEx(null)}
         title={selectedEx?.name || ''}
-        description={`${selectedEx?.category} • Target joint: ${selectedEx?.targetJoint} (${selectedEx?.targetAngle})`}
+        description={
+          selectedEx
+            ? `${selectedEx.category} • Target: ${selectedEx.targetBodyPart} (${selectedEx.targetJoint})`
+            : ''
+        }
+        className="max-w-3xl"
       >
         {selectedEx && (
           <div className="space-y-5">
             <div className="space-y-2">
-              <h4 className="text-sm font-bold text-main">Step-by-Step Instructions</h4>
+              <h4 className="text-sm font-bold text-main">Movement Stages</h4>
               <ol className="space-y-2">
-                {selectedEx.steps.map((step, i) => (
-                  <li key={i} className="flex items-start gap-3 rounded-xl bg-app p-3 text-sm text-main">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                {selectedEx.movementStages.map((stage, i) => (
+                  <li
+                    key={i}
+                    className="flex items-start gap-3 rounded-xl bg-app p-3 text-xs text-main"
+                  >
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
                       {i + 1}
                     </span>
-                    <span>{step}</span>
+                    <span>{stage}</span>
                   </li>
                 ))}
               </ol>
             </div>
 
-            <div className="flex items-start gap-3 rounded-xl border border-adjust/30 bg-adjust/10 p-3.5 text-sm">
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-adjust" />
-              <div>
-                <p className="font-bold text-adjust">Safety Reminder</p>
-                <p className="text-main">{selectedEx.safetyTip}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-border bg-app/60 p-3.5 text-xs space-y-1.5">
+                <p className="font-bold text-main">Relevant Joint Angles</p>
+                <ul className="list-disc pl-4 text-secondary space-y-1">
+                  {selectedEx.relevantJointAngles.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+                <p className="pt-1 font-bold text-main">Repetition Criteria</p>
+                <p className="text-secondary">{selectedEx.repetitionCriteria}</p>
+              </div>
+
+              <div className="rounded-xl border border-adjust/30 bg-adjust/10 p-3.5 text-xs space-y-2">
+                <p className="flex items-center gap-1.5 font-bold text-adjust">
+                  <AlertTriangle className="h-4 w-4" /> Common Incorrect Postures
+                </p>
+                <ul className="list-disc pl-4 text-main space-y-1">
+                  {selectedEx.commonIncorrectPostures.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+                <p className="flex items-center gap-1.5 pt-1 font-bold text-adjust">
+                  <ShieldAlert className="h-4 w-4" /> Compensatory Movements
+                </p>
+                <ul className="list-disc pl-4 text-main space-y-1">
+                  {selectedEx.compensatoryMovements.map((c, i) => (
+                    <li key={i}>{c}</li>
+                  ))}
+                </ul>
               </div>
             </div>
 
             {role === 'admin' && (
-              <div className="space-y-2.5 border-t border-border pt-4">
-                <label htmlFor="assign-patient" className="block text-sm font-bold text-main">
-                  Assign to Patient (Demo)
-                </label>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <select
-                    id="assign-patient"
-                    value={assignPatientId}
-                    onChange={(e) => setAssignPatientId(e.target.value)}
-                    className="h-11 flex-1 rounded-xl border border-border bg-app px-3 text-sm text-main"
-                  >
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.id})
-                      </option>
-                    ))}
-                  </select>
-                  <Button onClick={handleAssign}>
-                    <UserCheck className="h-4 w-4" />
-                    <span>Assign Exercise</span>
-                  </Button>
+              <form
+                onSubmit={handleSaveConfig}
+                className="space-y-4 border-t border-border pt-4"
+              >
+                <h4 className="text-sm font-bold text-main">
+                  Manage Default Reference Configuration
+                </h4>
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-secondary">
+                      Min Angle (°)
+                    </label>
+                    <input
+                      type="number"
+                      value={editMin}
+                      onChange={(e) => setEditMin(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-secondary">
+                      Max Angle (°)
+                    </label>
+                    <input
+                      type="number"
+                      value={editMax}
+                      onChange={(e) => setEditMax(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-secondary">
+                      Default Reps
+                    </label>
+                    <input
+                      type="number"
+                      value={editReps}
+                      onChange={(e) => setEditReps(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-secondary">
+                      Prescribed ROM Label
+                    </label>
+                    <input
+                      value={editRom}
+                      onChange={(e) => setEditRom(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                    />
+                  </div>
                 </div>
-              </div>
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" onClick={() => setSelectedEx(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save Reference Configuration</Button>
+                </div>
+              </form>
             )}
           </div>
         )}

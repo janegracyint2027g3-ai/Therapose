@@ -6,43 +6,122 @@ import {
   UserPlus,
   Phone,
   Mail,
-  Activity,
-  Watch,
-  CheckCircle2,
   ClipboardList,
   UserCheck,
   FileUp,
+  Camera,
   ScanLine,
-  Video,
   FileImage,
+  FileText,
+  History,
+  TrendingUp,
+  Calendar,
 } from 'lucide-react';
-import { PageHeader, DemoBanner } from '@/components/common/StatCard';
+import { PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal, EmptyState } from '@/components/common/Modal';
-import { DEMO_EXERCISES } from '@/services/demoData';
-import { usePatient } from '@/contexts/PatientContext';
+import { RomProgressChart, RepetitionPerformanceChart } from '@/components/dashboard/Charts';
+import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import { useClinicalData } from '@/contexts/ClinicalDataContext';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { cn } from '@/lib/utils';
+
+const PROFILE_TABS = [
+  { id: 'overview', label: 'Overview', icon: UserCheck },
+  { id: 'records', label: 'Clinical Records', icon: FileText },
+  { id: 'plan', label: 'Exercise Plan', icon: ClipboardList },
+  { id: 'sessions', label: 'Sessions', icon: History },
+  { id: 'progress', label: 'Progress', icon: TrendingUp },
+];
+
+function mapReviewKey(status) {
+  if (status === 'Needs Review') return 'needs_review';
+  if (status === 'Reviewed') return 'reviewed';
+  return 'monitoring';
+}
 
 export function PatientsPage() {
   const { patients, selectedPatient: selected, selectPatient, addPatient } = usePatient();
+  const { prescriptions, sessions } = useClinicalData();
+  const [savedReports] = useLocalStorage('therapose_clinical_reports_v1', []);
+
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('overview');
   const [addOpen, setAddOpen] = useState(false);
+
+  // Patient registration fields
   const [newName, setNewName] = useState('');
   const [newAge, setNewAge] = useState('');
+  const [newGender, setNewGender] = useState('Female');
   const [newCondition, setNewCondition] = useState('');
+  const [newAffectedPart, setNewAffectedPart] = useState('');
+  const [newStage, setNewStage] = useState('Week 1 of 12');
+  const [newTherapist, setNewTherapist] = useState('Dr. Meera Subramanian');
+
+  const getPatientReviewStatus = (patientId) => {
+    const latest = sessions.find((s) => s.patientId === patientId);
+    return latest?.reviewStatus || 'Monitoring';
+  };
+
+  const getLatestAssessmentDate = (patient) => {
+    const latest = sessions.find((s) => s.patientId === patient.id);
+    if (latest) return latest.date;
+    if (patient.assessments?.[0]?.date) return patient.assessments[0].date;
+    return 'No sessions yet';
+  };
 
   const filtered = useMemo(() => {
     return patients.filter((p) => {
+      const part = getPatientAffectedBodyPart(p);
+      const q = search.toLowerCase();
       const matchesSearch =
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.condition.toLowerCase().includes(search.toLowerCase()) ||
-        p.id.toLowerCase().includes(search.toLowerCase());
-      const matchesStatus = statusFilter === 'all' || p.postureStatus === statusFilter;
+        p.name.toLowerCase().includes(q) ||
+        p.condition.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        part.toLowerCase().includes(q);
+      const reviewStatus = getPatientReviewStatus(p.id);
+      const matchesStatus = statusFilter === 'all' || reviewStatus === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [patients, search, statusFilter]);
+  }, [patients, search, statusFilter, sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patientRecords = useMemo(
+    () => savedReports.filter((r) => r.patientId === selected?.id),
+    [savedReports, selected?.id]
+  );
+
+  const patientPlans = useMemo(
+    () => prescriptions.filter((rx) => rx.patientId === selected?.id),
+    [prescriptions, selected?.id]
+  );
+
+  const patientSessions = useMemo(
+    () => sessions.filter((s) => s.patientId === selected?.id),
+    [sessions, selected?.id]
+  );
+
+  const romTrendData = useMemo(
+    () =>
+      [...patientSessions].reverse().map((s) => ({
+        label: s.date.slice(5),
+        measuredRom: s.measuredRomDeg || 0,
+        prescribedRom: s.prescribedRomDeg || 0,
+      })),
+    [patientSessions]
+  );
+
+  const repTrendData = useMemo(
+    () =>
+      [...patientSessions].reverse().map((s) => ({
+        label: s.date.slice(5),
+        prescribedReps: s.prescribedReps || 0,
+        completedReps: s.completedReps || 0,
+      })),
+    [patientSessions]
+  );
 
   const handleAddPatient = (e) => {
     e.preventDefault();
@@ -50,48 +129,50 @@ export function PatientsPage() {
     const entry = {
       id: `PT-20${46 + patients.length}`,
       name: newName.trim(),
-      age: Number(newAge) || 52,
-      gender: 'Not specified',
+      age: Number(newAge) || 45,
+      gender: newGender,
       phone: '+91 98400 00000',
       email: `${newName.trim().toLowerCase().replace(/\s+/g, '.')}@example.com`,
       condition: newCondition.trim(),
-      stage: 'Week 1 of 12',
-      progress: 12,
+      affectedBodyPart: newAffectedPart.trim() || 'Not specified',
+      stage: newStage.trim() || 'Week 1 of 12',
+      progress: 0,
       postureStatus: 'correct',
       adherence: 100,
       lastSession: 'Intake scheduled',
       nextAppointment: 'Pending scheduling',
-      therapist: 'Dr. Meera Subramanian',
+      therapist: newTherapist.trim() || 'Dr. Meera Subramanian',
       wearableConnected: false,
       bloodGroup: '—',
       allergies: 'Pending intake',
-      medicalNotes: 'Newly added demo patient record stored in local browser memory only.',
+      medicalNotes: 'Newly registered patient profile.',
       assessments: [],
-      assignedExercises: ['EX-05'],
+      assignedExercises: [],
     };
     addPatient(entry);
     setNewName('');
     setNewAge('');
     setNewCondition('');
+    setNewAffectedPart('');
+    setNewStage('Week 1 of 12');
     setAddOpen(false);
+    setActiveTab('overview');
   };
 
   return (
     <div className="space-y-6">
-      <DemoBanner message="Patient directory uses fictional demonstration data stored locally. Connect Supabase to persist real records securely." />
-
       <PageHeader
         title="Patient Management"
-        description="Search patients, review medical history, check posture safety status, and inspect assigned exercises."
+        description="Register patients, filter caseloads, and inspect patient-specific clinical records, exercise plans, sessions, and longitudinal progress."
         actions={
           <Button onClick={() => setAddOpen(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Demo Patient</span>
+            <span>Register Patient</span>
           </Button>
         }
       />
 
-      {/* Search & filter bar */}
+      {/* Search & Filter Bar */}
       <Card className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -103,30 +184,26 @@ export function PatientsPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, patient ID, or condition…"
+              placeholder="Search by patient ID, name, diagnosis, or affected body part…"
               aria-label="Search patients"
               className="h-11 w-full rounded-xl border border-border bg-app pl-10 pr-4 text-sm text-main placeholder:text-secondary/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Filter className="h-4 w-4 text-secondary" aria-hidden="true" />
-            {[
-              { id: 'all', label: 'All' },
-              { id: 'correct', label: 'Correct Posture' },
-              { id: 'adjust', label: 'Needs Adjustment' },
-              { id: 'unsafe', label: 'Unsafe Movement' },
-            ].map((f) => (
+            {['all', 'Needs Review', 'Monitoring', 'Reviewed'].map((st) => (
               <button
-                key={f.id}
+                key={st}
                 type="button"
-                onClick={() => setStatusFilter(f.id)}
-                className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                  statusFilter === f.id
+                onClick={() => setStatusFilter(st)}
+                className={cn(
+                  'h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors',
+                  statusFilter === st
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
-                }`}
+                )}
               >
-                {f.label}
+                {st === 'all' ? 'All Patients' : st}
               </button>
             ))}
           </div>
@@ -134,12 +211,12 @@ export function PatientsPage() {
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-12">
-        {/* Patient list */}
-        <div className="space-y-3 xl:col-span-5">
+        {/* Patient Caseload List */}
+        <div className="space-y-3 xl:col-span-4">
           {filtered.length === 0 ? (
             <EmptyState
               title="No matching patients"
-              description="Try clearing your search term or switching the posture status filter."
+              description="Clear your search query or change the review status filter."
               action={
                 <Button
                   variant="outline"
@@ -155,35 +232,43 @@ export function PatientsPage() {
           ) : (
             filtered.map((p) => {
               const isSelected = selected?.id === p.id;
+              const reviewStatus = getPatientReviewStatus(p.id);
+              const bodyPart = getPatientAffectedBodyPart(p);
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => selectPatient(p.id)}
-                  className={`w-full rounded-2xl border p-4 text-left transition-all ${
+                  className={cn(
+                    'w-full rounded-2xl border p-4 text-left transition-all',
                     isSelected
                       ? 'border-primary bg-primary/8 shadow-card-hover'
                       : 'border-border bg-card hover:border-primary/40 hover:bg-muted/40'
-                  }`}
+                  )}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-xs font-semibold text-primary">{p.id}</p>
-                      <h3 className="font-display text-base font-bold text-main">{p.name}</h3>
-                      <p className="mt-0.5 text-xs text-secondary">
-                        {p.age} yrs • {p.condition}
-                      </p>
+                      <p className="text-xs font-bold text-primary">{p.id}</p>
+                      <h3 className="font-display text-base font-bold text-main">
+                        {p.name}{' '}
+                        <span className="text-xs font-medium text-secondary">({p.age} yrs)</span>
+                      </h3>
+                      <p className="mt-0.5 text-xs font-medium text-main">{p.condition}</p>
                     </div>
-                    <StatusBadge status={p.postureStatus} showIcon={false} />
+                    <StatusBadge status={mapReviewKey(reviewStatus)} showIcon={false} />
                   </div>
-                  <div className="mt-3 flex items-center gap-3 text-xs font-medium text-secondary">
-                    <span className="inline-flex items-center gap-1">
-                      <Activity className="h-3.5 w-3.5 text-primary" />
-                      {p.progress}% progress
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-secondary">
+                    <span>
+                      <strong className="text-main">Part:</strong> {bodyPart}
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Watch className="h-3.5 w-3.5 text-ai" />
-                      {p.wearableConnected ? 'Wearable Live' : 'Offline'}
+                    <span>
+                      <strong className="text-main">Stage:</strong> {p.stage}
+                    </span>
+                    <span className="truncate">
+                      <strong className="text-main">PT:</strong> {p.therapist}
+                    </span>
+                    <span>
+                      <strong className="text-main">Latest:</strong> {getLatestAssessmentDate(p)}
                     </span>
                   </div>
                 </button>
@@ -192,11 +277,11 @@ export function PatientsPage() {
           )}
         </div>
 
-        {/* Selected Patient Profile Detail */}
-        <div className="xl:col-span-7">
+        {/* Selected Patient Detailed Profile with 5 Tabs */}
+        <div className="xl:col-span-8">
           {selected && (
             <Card>
-              <CardHeader className="border-b border-border">
+              <CardHeader className="border-b border-border pb-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex items-center gap-3.5">
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/15 font-display text-lg font-extrabold text-primary">
@@ -215,29 +300,32 @@ export function PatientsPage() {
                         </span>
                       </div>
                       <CardDescription>
-                        {selected.id} • {selected.age} yrs • {selected.gender} • {selected.stage}
+                        {selected.id} • {selected.age} yrs • {selected.gender} •{' '}
+                        {getPatientAffectedBodyPart(selected)} • {selected.stage}
                       </CardDescription>
                     </div>
                   </div>
-                  <StatusBadge status={selected.postureStatus} />
+                  <StatusBadge status={mapReviewKey(getPatientReviewStatus(selected.id))} />
                 </div>
+
+                {/* Quick workflow links */}
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to="/admin/live-analysis">
+                    <Button size="sm">
+                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Start Live Exercise</span>
+                    </Button>
+                  </Link>
                   <Link to="/admin/clinical-reports">
                     <Button variant="outline" size="sm">
                       <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Clinical Reports</span>
+                      <span>Upload Clinical Reports</span>
                     </Button>
                   </Link>
-                  <Link to="/admin/ai-analysis">
+                  <Link to="/admin/movement-assessment">
                     <Button variant="outline" size="sm">
                       <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>AI Analysis</span>
-                    </Button>
-                  </Link>
-                  <Link to="/admin/video-analysis">
-                    <Button variant="outline" size="sm">
-                      <Video className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Video Analysis</span>
+                      <span>Movement Assessment</span>
                     </Button>
                   </Link>
                   <Link to="/admin/xray-analysis">
@@ -246,175 +334,419 @@ export function PatientsPage() {
                       <span>X-ray Analysis</span>
                     </Button>
                   </Link>
-                  <Link to="/admin/iot-monitoring">
-                    <Button variant="outline" size="sm">
-                      <Watch className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>IoT Monitoring</span>
-                    </Button>
-                  </Link>
+                </div>
+
+                {/* 5 Profile Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Patient profile sections"
+                  className="mt-4 flex flex-wrap gap-1.5 border-t border-border pt-4"
+                >
+                  {PROFILE_TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={cn(
+                          'inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-colors',
+                          active
+                            ? 'bg-primary text-primary-foreground shadow-sm'
+                            : 'bg-app text-secondary hover:bg-muted hover:text-main'
+                        )}
+                      >
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </CardHeader>
 
-              <CardContent className="space-y-6 pt-6">
-                {/* Contact & Medical snapshot */}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-border bg-app/60 p-3.5 text-sm">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
-                      Primary Condition
-                    </p>
-                    <p className="mt-1 font-bold text-main">{selected.condition}</p>
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-secondary">
-                      <Phone className="h-3.5 w-3.5 text-primary" /> {selected.phone}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-secondary">
-                      <Mail className="h-3.5 w-3.5 text-primary" /> {selected.email}
-                    </p>
-                  </div>
+              <CardContent className="pt-6">
+                {/* TAB 1: OVERVIEW */}
+                {activeTab === 'overview' && (
+                  <div className="space-y-5">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="rounded-xl border border-border bg-app/60 p-4 text-sm">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
+                          Diagnosis & Affected Side
+                        </p>
+                        <p className="mt-1 font-bold text-main">{selected.condition}</p>
+                        <p className="mt-1 text-xs text-secondary">
+                          Affected Body Part:{' '}
+                          <strong className="text-main">
+                            {getPatientAffectedBodyPart(selected)}
+                          </strong>
+                        </p>
+                        <p className="mt-1 text-xs text-secondary">
+                          Rehabilitation Stage:{' '}
+                          <strong className="text-main">{selected.stage}</strong>
+                        </p>
+                      </div>
 
-                  <div className="rounded-xl border border-border bg-app/60 p-3.5 text-sm">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
-                      Medical Snapshot
-                    </p>
-                    <p className="mt-1 text-xs text-main">
-                      <strong>Blood Group:</strong> {selected.bloodGroup} •{' '}
-                      <strong>Allergies:</strong> {selected.allergies}
-                    </p>
-                    <p className="mt-2 text-xs text-secondary">{selected.medicalNotes}</p>
-                  </div>
-                </div>
-
-                {/* Progress bar */}
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between text-sm font-semibold">
-                    <span className="text-main">Overall Rehabilitation Progress</span>
-                    <span className="text-primary">{selected.progress}% (Adherence: {selected.adherence}%)</span>
-                  </div>
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${selected.progress}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Assigned exercises */}
-                <div>
-                  <h4 className="mb-2.5 flex items-center gap-2 text-sm font-bold text-main">
-                    <ClipboardList className="h-4 w-4 text-primary" />
-                    Assigned Exercises
-                  </h4>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {selected.assignedExercises.map((exId) => {
-                      const ex = DEMO_EXERCISES.find((item) => item.id === exId);
-                      if (!ex) return null;
-                      return (
-                        <div
-                          key={ex.id}
-                          className="flex items-start gap-2.5 rounded-xl border border-border bg-app/60 p-3"
-                        >
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-correct" />
-                          <div>
-                            <p className="text-sm font-semibold text-main">{ex.name}</p>
-                            <p className="text-xs text-secondary">
-                              {ex.reps} • {ex.duration}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Assessment history */}
-                <div>
-                  <h4 className="mb-2.5 text-sm font-bold text-main">AI Posture Assessment History</h4>
-                  {selected.assessments.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border p-4 text-xs text-secondary">
-                      No assessments recorded yet for this demo patient.
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {selected.assessments.map((a, idx) => (
-                        <div
-                          key={idx}
-                          className="flex flex-col gap-2 rounded-xl border border-border bg-app/60 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div>
-                            <p className="text-sm font-bold text-main">
-                              {a.joint} ({a.angle}) — Score {a.score}%
-                            </p>
-                            <p className="text-xs text-secondary">
-                              {a.date} • {a.summary}
-                            </p>
-                          </div>
-                          <StatusBadge status={a.status} />
-                        </div>
-                      ))}
+                      <div className="rounded-xl border border-border bg-app/60 p-4 text-sm">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
+                          Care Team & Contact
+                        </p>
+                        <p className="mt-1 font-bold text-main">{selected.therapist}</p>
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-secondary">
+                          <Phone className="h-3.5 w-3.5 text-primary" /> {selected.phone}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-secondary">
+                          <Mail className="h-3.5 w-3.5 text-primary" /> {selected.email}
+                        </p>
+                      </div>
                     </div>
-                  )}
-                </div>
+
+                    <div className="rounded-xl border border-border bg-app/60 p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
+                        Relevant Clinical Observations
+                      </p>
+                      <p className="mt-1.5 text-sm text-main">{selected.medicalNotes}</p>
+                      <div className="mt-3 flex flex-wrap gap-4 text-xs text-secondary">
+                        <span>
+                          <strong className="text-main">Blood Group:</strong> {selected.bloodGroup}
+                        </span>
+                        <span>
+                          <strong className="text-main">Allergies:</strong> {selected.allergies}
+                        </span>
+                        <span>
+                          <strong className="text-main">Latest Assessment:</strong>{' '}
+                          {getLatestAssessmentDate(selected)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: CLINICAL RECORDS */}
+                {activeTab === 'records' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm text-secondary">
+                        Uploaded assessments, prescriptions, ROM, muscle strength, postural, and progress reports for{' '}
+                        <strong className="text-main">{selected.id}</strong>.
+                      </p>
+                      <Link to="/admin/clinical-reports">
+                        <Button variant="outline" size="sm">
+                          <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Manage Uploads</span>
+                        </Button>
+                      </Link>
+                    </div>
+
+                    {patientRecords.length === 0 ? (
+                      <EmptyState
+                        title="No clinical records uploaded for this patient"
+                        description={`Go to Clinical Reports & Uploads to attach assessment reports, prescriptions, or ROM records for ${selected.name} (${selected.id}).`}
+                        action={
+                          <Link to="/admin/clinical-reports">
+                            <Button size="sm">Open Clinical Reports & Uploads</Button>
+                          </Link>
+                        }
+                      />
+                    ) : (
+                      <div className="space-y-2.5">
+                        {patientRecords.map((rec) => (
+                          <div
+                            key={rec.id}
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-app/60 p-3.5"
+                          >
+                            <div>
+                              <p className="text-sm font-bold text-main">{rec.docTitle}</p>
+                              <p className="text-xs text-secondary">
+                                {rec.fileName} • {rec.fileType} • Uploaded{' '}
+                                {new Date(rec.uploadedAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <StatusBadge status="completed" label="Saved" />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 3: EXERCISE PLAN */}
+                {activeTab === 'plan' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm text-secondary">
+                        Physiotherapist-approved exercise prescriptions and reference ROM values for{' '}
+                        <strong className="text-main">{selected.name}</strong>.
+                      </p>
+                      <Link to="/admin/rehab-plans">
+                        <Button variant="outline" size="sm">
+                          Configure Prescription
+                        </Button>
+                      </Link>
+                    </div>
+
+                    {patientPlans.length === 0 ? (
+                      <EmptyState
+                        title="No exercise prescriptions configured"
+                        description="Open Rehabilitation Plans to prescribe exercises with patient-specific reference angles and movement restrictions."
+                        action={
+                          <Link to="/admin/rehab-plans">
+                            <Button size="sm">Create Exercise Plan</Button>
+                          </Link>
+                        }
+                      />
+                    ) : (
+                      <div className="space-y-3">
+                        {patientPlans.map((rx) => (
+                          <div
+                            key={rx.id}
+                            className="space-y-2.5 rounded-xl border border-border bg-app/60 p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <p className="text-sm font-bold text-main">{rx.exerciseName}</p>
+                                <p className="text-xs text-secondary">
+                                  Target Joint: <strong className="text-main">{rx.targetJoint}</strong> • Prescribed ROM:{' '}
+                                  <strong className="text-primary">{rx.targetRom}</strong>
+                                </p>
+                              </div>
+                              <StatusBadge status="reviewed" label={rx.status} />
+                            </div>
+                            <div className="grid gap-2 text-xs sm:grid-cols-3">
+                              <div className="rounded-lg bg-card p-2.5 border border-border">
+                                <span className="text-secondary">Volume:</span>{' '}
+                                <strong className="text-main">
+                                  {rx.sets} sets × {rx.reps} reps
+                                </strong>
+                              </div>
+                              <div className="rounded-lg bg-card p-2.5 border border-border">
+                                <span className="text-secondary">Duration / Hold:</span>{' '}
+                                <strong className="text-main">
+                                  {rx.durationMin} min • {rx.holdSec}s hold
+                                </strong>
+                              </div>
+                              <div className="rounded-lg bg-card p-2.5 border border-border">
+                                <span className="text-secondary">Ref Angles:</span>{' '}
+                                <strong className="text-main">
+                                  {rx.referenceAngleMin}° – {rx.referenceAngleMax}°
+                                </strong>
+                              </div>
+                            </div>
+                            <p className="text-xs text-secondary">
+                              <strong className="text-main">Instructions:</strong> {rx.clinicalInstructions}
+                            </p>
+                            <p className="text-xs text-adjust">
+                              <strong>Movement Restrictions:</strong> {rx.movementRestrictions}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 4: SESSIONS */}
+                {activeTab === 'sessions' && (
+                  <div className="space-y-4">
+                    {patientSessions.length === 0 ? (
+                      <EmptyState
+                        title="No exercise sessions recorded"
+                        description="Start a Live Exercise Analysis session to record movement measurements for this patient."
+                      />
+                    ) : (
+                      <div className="space-y-3">
+                        {patientSessions.map((s) => (
+                          <div
+                            key={s.id}
+                            className="space-y-2 rounded-xl border border-border bg-app/60 p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <p className="text-sm font-bold text-main">{s.exerciseName}</p>
+                                <p className="flex items-center gap-1.5 text-xs text-secondary">
+                                  <Calendar className="h-3.5 w-3.5 text-primary" />
+                                  {s.date} • {s.time} • {s.completedReps}/{s.prescribedReps} reps •{' '}
+                                  {s.measuredJointAngle}
+                                </p>
+                              </div>
+                              <StatusBadge status={mapReviewKey(s.reviewStatus)} />
+                            </div>
+                            <p className="text-xs text-main">{s.romObservation}</p>
+                            {s.deviations?.length > 0 && (
+                              <p className="text-xs text-secondary">
+                                <strong className="text-main">Movement Observations:</strong>{' '}
+                                {s.deviations.join('; ')}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 5: PROGRESS */}
+                {activeTab === 'progress' && (
+                  <div className="space-y-6">
+                    {patientSessions.length === 0 ? (
+                      <EmptyState
+                        title="No session progress data yet"
+                        description="Record exercise sessions to track joint angle trends, ROM comparison, and repetition performance."
+                      />
+                    ) : (
+                      <>
+                        <div className="grid gap-5 lg:grid-cols-2">
+                          <div className="rounded-xl border border-border bg-app/40 p-4">
+                            <p className="mb-2 text-sm font-bold text-main">
+                              Joint Angle & ROM Comparison
+                            </p>
+                            <RomProgressChart data={romTrendData} />
+                          </div>
+                          <div className="rounded-xl border border-border bg-app/40 p-4">
+                            <p className="mb-2 text-sm font-bold text-main">
+                              Repetition Performance
+                            </p>
+                            <RepetitionPerformanceChart data={repTrendData} />
+                          </div>
+                        </div>
+
+                        <div className="flex justify-end">
+                          <Link to="/admin/reports">
+                            <Button variant="outline" size="sm">
+                              <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                              <span>Open Full Progress Report</span>
+                            </Button>
+                          </Link>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
         </div>
       </div>
 
-      {/* Add Demo Patient modal */}
+      {/* Patient Registration Modal */}
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="Add Demo Patient"
-        description="Creates a temporary fictional record in your browser session for demonstration."
+        title="Register New Patient"
+        description="Add a patient record with diagnosis, affected body part, and rehabilitation stage."
       >
         <form onSubmit={handleAddPatient} className="space-y-4">
-          <div>
-            <label htmlFor="p-name" className="mb-1.5 block text-sm font-semibold text-main">
-              Full Name
-            </label>
-            <input
-              id="p-name"
-              required
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g., Suresh Babu"
-              className="h-11 w-full rounded-xl border border-border bg-app px-4 text-sm text-main"
-            />
-          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="p-age" className="mb-1.5 block text-sm font-semibold text-main">
-                Age
+              <label htmlFor="p-name" className="mb-1.5 block text-sm font-semibold text-main">
+                Full Name
               </label>
               <input
-                id="p-age"
-                type="number"
-                min="1"
-                max="110"
-                value={newAge}
-                onChange={(e) => setNewAge(e.target.value)}
-                placeholder="58"
+                id="p-name"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g., Suresh Babu"
                 className="h-11 w-full rounded-xl border border-border bg-app px-4 text-sm text-main"
               />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="p-age" className="mb-1.5 block text-sm font-semibold text-main">
+                  Age
+                </label>
+                <input
+                  id="p-age"
+                  type="number"
+                  min="1"
+                  max="110"
+                  required
+                  value={newAge}
+                  onChange={(e) => setNewAge(e.target.value)}
+                  placeholder="58"
+                  className="h-11 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                />
+              </div>
+              <div>
+                <label htmlFor="p-gender" className="mb-1.5 block text-sm font-semibold text-main">
+                  Gender
+                </label>
+                <select
+                  id="p-gender"
+                  value={newGender}
+                  onChange={(e) => setNewGender(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                >
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="p-cond" className="mb-1.5 block text-sm font-semibold text-main">
-                Rehabilitation Condition
+                Diagnosis / Condition
               </label>
               <input
                 id="p-cond"
                 required
                 value={newCondition}
                 onChange={(e) => setNewCondition(e.target.value)}
-                placeholder="e.g., Hip Replacement Recovery"
+                placeholder="e.g., Post-Hip Replacement Recovery"
+                className="h-11 w-full rounded-xl border border-border bg-app px-4 text-sm text-main"
+              />
+            </div>
+            <div>
+              <label htmlFor="p-part" className="mb-1.5 block text-sm font-semibold text-main">
+                Affected Body Part
+              </label>
+              <input
+                id="p-part"
+                required
+                value={newAffectedPart}
+                onChange={(e) => setNewAffectedPart(e.target.value)}
+                placeholder="e.g., Right Hip"
                 className="h-11 w-full rounded-xl border border-border bg-app px-4 text-sm text-main"
               />
             </div>
           </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="p-stage" className="mb-1.5 block text-sm font-semibold text-main">
+                Rehabilitation Stage
+              </label>
+              <input
+                id="p-stage"
+                value={newStage}
+                onChange={(e) => setNewStage(e.target.value)}
+                placeholder="e.g., Week 1 of 12"
+                className="h-11 w-full rounded-xl border border-border bg-app px-4 text-sm text-main"
+              />
+            </div>
+            <div>
+              <label htmlFor="p-pt" className="mb-1.5 block text-sm font-semibold text-main">
+                Assigned Physiotherapist
+              </label>
+              <input
+                id="p-pt"
+                value={newTherapist}
+                onChange={(e) => setNewTherapist(e.target.value)}
+                className="h-11 w-full rounded-xl border border-border bg-app px-4 text-sm text-main"
+              />
+            </div>
+          </div>
+
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Add to Demo List</Button>
+            <Button type="submit">Register Patient</Button>
           </div>
         </form>
       </Modal>
