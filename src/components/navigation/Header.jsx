@@ -1,12 +1,14 @@
-import React from 'react';
-import { Menu, Bell, ArrowLeftRight, UserCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { Menu, Bell, ArrowLeftRight, UserCheck, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ThemeToggle, TextSizeControl } from '@/components/common/AccessibilityControls';
 import { TheraposeLogo } from '@/components/common/TheraposeLogo';
+import { ClinicalAssistantModal } from '@/components/common/ClinicalAssistantModal';
 import { usePatient } from '@/contexts/PatientContext';
 
 export function Header({ onOpenMobile, user, onSwitchRole }) {
   const { patients, selectedPatientId, selectPatient } = usePatient();
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const notificationsPath =
     user?.role === 'admin' ? '/admin/notifications' : '/patient/notifications';
 
@@ -40,27 +42,39 @@ export function Header({ onOpenMobile, user, onSwitchRole }) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5">
-          {/* Active patient selector for physiotherapist console */}
+          {/* Active patient selector & Clinical Protocol Assistant for physiotherapist console */}
           {user?.role === 'admin' && (
-            <div className="hidden items-center gap-2 rounded-xl border border-primary/30 bg-primary/8 px-2.5 py-1.5 md:flex">
-              <UserCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <label htmlFor="header-active-patient" className="sr-only">
-                Active patient across all clinical pages
-              </label>
-              <select
-                id="header-active-patient"
-                value={selectedPatientId}
-                onChange={(e) => selectPatient(e.target.value)}
-                title="Active patient used across all physiotherapist pages"
-                className="max-w-[200px] cursor-pointer truncate bg-transparent text-xs font-bold text-main focus:outline-none"
+            <>
+              <div className="hidden items-center gap-2 rounded-xl border border-primary/30 bg-primary/8 px-2.5 py-1.5 md:flex">
+                <UserCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <label htmlFor="header-active-patient" className="sr-only">
+                  Active patient across all clinical pages
+                </label>
+                <select
+                  id="header-active-patient"
+                  value={selectedPatientId}
+                  onChange={(e) => selectPatient(e.target.value)}
+                  title="Active patient used across all physiotherapist pages"
+                  className="max-w-[180px] cursor-pointer truncate bg-transparent text-xs font-bold text-main focus:outline-none"
+                >
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id} className="bg-card text-main">
+                      {p.id} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setAssistantOpen(true)}
+                title="Open Record-Grounded Clinical Protocol Assistant"
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
               >
-                {patients.map((p) => (
-                  <option key={p.id} value={p.id} className="bg-card text-main">
-                    {p.id} — {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline">Protocol Assistant</span>
+              </button>
+            </>
           )}
 
           {/* Quick demo role switcher for presentation ease */}
@@ -90,6 +104,12 @@ export function Header({ onOpenMobile, user, onSwitchRole }) {
           </Link>
         </div>
       </div>
+      {user?.role === 'admin' && (
+        <ClinicalAssistantModal
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+        />
+      )}
     </header>
   );
 }

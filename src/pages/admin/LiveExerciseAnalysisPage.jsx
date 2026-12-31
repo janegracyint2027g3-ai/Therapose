@@ -19,22 +19,56 @@ import {
   Video,
   Plus,
   Minus,
+  ShieldCheck,
+  Lock,
+  Languages,
+  Zap,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal } from '@/components/common/Modal';
-import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import {
+  usePatient,
+  getPatientAffectedBodyPart,
+  getPatientCohort,
+} from '@/contexts/PatientContext';
 import { useClinicalData } from '@/contexts/ClinicalDataContext';
 import { INTEGRATION_CONFIG } from '@/services/apiArchitecture';
 
-const FEEDBACK_CUES = [
-  'Maintain proper body alignment.',
-  'Avoid excessive trunk leaning.',
-  'Complete the prescribed movement range.',
-  'Follow the configured movement restriction.',
-];
+const MULTILINGUAL_CUES = {
+  'en-IN': {
+    label: 'English',
+    cues: [
+      'Maintain proper body alignment.',
+      'Avoid excessive trunk leaning.',
+      'Complete the prescribed movement range.',
+      'Follow the configured movement restriction.',
+    ],
+    fatigueCue: 'Kinematic fatigue or tremor noticed — pause and rest briefly.',
+  },
+  'hi-IN': {
+    label: 'हिन्दी (Hindi)',
+    cues: [
+      'शरीर का सही संतुलन और मुद्रा बनाए रखें।',
+      'धड़ को अधिक झुकाने से बचें।',
+      'निर्धारित मूवमेंट रेंज को धीरे-धीरे पूरा करें।',
+      'डॉक्टर द्वारा तय सुरक्षित सीमा का पालन करें।',
+    ],
+    fatigueCue: 'थकान या कंपन देखा गया है — कृपया थोड़ी देर विश्राम करें।',
+  },
+  'ta-IN': {
+    label: 'தமிழ் (Tamil)',
+    cues: [
+      'சரியான உடல் நேர்க்கோட்டை பராமரிக்கவும்.',
+      'உடலை அதிகமாக சாய்ப்பதைத் தவிர்க்கவும்.',
+      'பரிந்துரைக்கப்பட்ட இயக்க வரம்பை மெதுவாக முடிக்கவும்.',
+      'மருத்துவர் நிர்ணயித்த பாதுகாப்பான வரம்பைப் பின்பற்றவும்.',
+    ],
+    fatigueCue: 'சோர்வு அல்லது நடுக்கம் காணப்படுகிறது — சற்று ஓய்வெடுக்கவும்.',
+  },
+};
 
 function formatTimer(totalSec) {
   const mins = Math.floor(totalSec / 60);
@@ -44,7 +78,9 @@ function formatTimer(totalSec) {
 
 export function LiveExerciseAnalysisPage() {
   const { patients, selectedPatient, selectedPatientId, selectPatient } = usePatient();
-  const { exercises, prescriptions, addSession } = useClinicalData();
+  const { exercises, prescriptions, addSession, radiographicConstraints } = useClinicalData();
+  const activeRadiographicConstraint = radiographicConstraints[selectedPatientId] || null;
+  const patientCohort = getPatientCohort(selectedPatient);
 
   const patientPrescriptions = useMemo(
     () => prescriptions.filter((rx) => rx.patientId === selectedPatientId),
@@ -97,6 +133,7 @@ export function LiveExerciseAnalysisPage() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [completedReps, setCompletedReps] = useState(0);
   const [audioFeedbackEnabled, setAudioFeedbackEnabled] = useState(true);
+  const [voiceLang, setVoiceLang] = useState('en-IN');
   const [activeFeedback, setActiveFeedback] = useState(null);
   const [feedbackLog, setFeedbackLog] = useState([]);
   const [deviationNotes, setDeviationNotes] = useState([]);
@@ -171,6 +208,7 @@ export function LiveExerciseAnalysisPage() {
       try {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = voiceLang;
         utterance.rate = 0.95;
         window.speechSynthesis.speak(utterance);
       } catch {
@@ -257,14 +295,52 @@ export function LiveExerciseAnalysisPage() {
           ) : null
         }
         actions={
-          <Link to="/admin/video-analysis">
-            <Button variant="outline" size="sm">
-              <Video className="h-4 w-4" aria-hidden="true" />
-              <span>Upload Recorded Video</span>
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-correct/30 bg-correct/10 px-3 py-1.5 text-xs font-semibold text-correct">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              Zero-Video Privacy (Local Edge Only)
+            </span>
+            <Link to="/admin/video-analysis">
+              <Button variant="outline" size="sm">
+                <Video className="h-4 w-4" aria-hidden="true" />
+                <span>Upload Recorded Video</span>
+              </Button>
+            </Link>
+          </div>
         }
       />
+
+      {/* Active Radiographic & Deterministic Safety Guardrails Strip */}
+      <Card className="border-primary/30 bg-primary/5 p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <div className="text-xs">
+              <p className="font-bold text-main">
+                Deterministic Safety Guardrails — {patientCohort.name}
+              </p>
+              <p className="text-secondary">
+                {activeRadiographicConstraint
+                  ? `Anchored to X-ray (${activeRadiographicConstraint.fractureUnionStage}): Max Safe ROM ${activeRadiographicConstraint.maxSafeRomDeg}° • Weight-Bearing Limit ${activeRadiographicConstraint.weightBearingLimitPct}% BW.`
+                  : 'No radiographic constraints linked yet. Configure pre/post-op X-ray limits in X-ray Analysis.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-lg border border-border bg-card px-2.5 py-1 font-bold text-primary">
+              Max ROM: {activeRadiographicConstraint?.maxSafeRomDeg ?? activePrescription?.referenceAngleMax ?? '—'}°
+            </span>
+            <span className="rounded-lg border border-border bg-card px-2.5 py-1 font-bold text-main">
+              Weight-Bearing: {activeRadiographicConstraint?.weightBearingLimitPct ?? 100}% BW
+            </span>
+            <Link to="/admin/xray-analysis">
+              <Button variant="outline" size="sm">
+                Edit X-ray Limits
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </Card>
 
       {/* Patient & Assigned Exercise Selector Bar */}
       <Card className="p-4">
@@ -599,16 +675,35 @@ export function LiveExerciseAnalysisPage() {
             </CardContent>
           </Card>
 
-          {/* Real-Time Corrective Feedback Controls */}
+          {/* Real-Time Corrective Feedback Controls (Vernacular Multilingual) */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Corrective Feedback Cues</CardTitle>
-              <CardDescription className="text-xs">
-                Deliver visual and voice guidance cues during the session and log movement deviations.
-              </CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">Corrective Feedback Cues</CardTitle>
+                  <CardDescription className="text-xs">
+                    Deliver visual and vernacular voice guidance cues and log fatigue/deviations.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Languages className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <select
+                    aria-label="Select voice feedback language"
+                    value={voiceLang}
+                    onChange={(e) => setVoiceLang(e.target.value)}
+                    className="h-8 rounded-lg border border-border bg-app px-2 text-xs font-semibold text-main"
+                  >
+                    {Object.entries(MULTILINGUAL_CUES).map(([code, cfg]) => (
+                      <option key={code} value={code}>
+                        {cfg.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-2">
-              {FEEDBACK_CUES.map((cue) => (
+              {MULTILINGUAL_CUES[voiceLang].cues.map((cue) => (
                 <button
                   key={cue}
                   type="button"
@@ -619,6 +714,17 @@ export function LiveExerciseAnalysisPage() {
                   <Volume2 className="h-3.5 w-3.5 shrink-0 text-primary" />
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => deliverFeedback(MULTILINGUAL_CUES[voiceLang].fatigueCue)}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-adjust/40 bg-adjust/10 px-3.5 py-2.5 text-left text-xs font-semibold text-adjust transition-colors hover:bg-adjust/20"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 shrink-0" />
+                  Flag Fatigue / Tremor Alert
+                </span>
+                <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              </button>
             </CardContent>
           </Card>
         </div>

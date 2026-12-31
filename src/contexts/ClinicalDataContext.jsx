@@ -220,7 +220,92 @@ export const INITIAL_EXERCISE_LIBRARY = [
       'Scapular protraction / winging',
     ],
   },
+  {
+    id: 'EX-07',
+    name: 'Guided Cervical Rotation Mobility',
+    category: 'Spine and Neck Rehabilitation',
+    targetBodyPart: 'Cervical Spine / Neck',
+    targetJoint: 'Cervical Spine (C1–C7)',
+    description:
+      'Controlled seated cervical rotation to restore neck range of motion and reduce upper-thoracic compensation in chronic neck pain.',
+    referenceAngleMin: 0,
+    referenceAngleMax: 65,
+    prescribedRom: '0° – 65° bilateral rotation',
+    defaultSets: 3,
+    defaultReps: 10,
+    defaultDurationMin: 6,
+    defaultHoldSec: 3,
+    movementStages: [
+      'Setup: Seated upright with shoulders relaxed and chin gently tucked.',
+      'Rotation Phase: Turn head slowly to the right within pain-free limit.',
+      'Hold Phase: Pause at comfortable rotation endpoint without elevating shoulders.',
+      'Return & Alternate: Return smoothly to midline and repeat to the left.',
+    ],
+    relevantJointAngles: ['Cervical Axial Rotation Angle', 'Thoracic Trunk Rotation', 'Shoulder Elevation'],
+    repetitionCriteria:
+      'Counted upon smooth bilateral rotation reaching configured target angle with trunk rotation under 5°.',
+    commonIncorrectPostures: [
+      'Protracting chin forward during rotation',
+      'Rotating entire upper torso instead of cervical spine',
+      'Elevating shoulders toward ears',
+    ],
+    compensatoryMovements: [
+      'Upper-thoracic trunk rotation substitution',
+      'Lateral neck tilting',
+    ],
+  },
 ];
+
+export const INITIAL_RADIOGRAPHIC_CONSTRAINTS = {
+  'PT-2041': {
+    patientId: 'PT-2041',
+    studyType: 'AP & Lateral Knee Radiograph (Post-Op)',
+    fractureUnionStage: 'Prosthesis Stable (Week 6 Post-TKR)',
+    implantAlignment: 'Symmetric neutral mechanical axis',
+    jointSpaceStatus: 'Prosthetic joint line preserved',
+    maxSafeRomDeg: 118,
+    weightBearingLimitPct: 75,
+    clinicianClearanceNotes:
+      'Cleared for active seated extension and partial weight-bearing up to 75% BW; avoid forced hyperflexion.',
+    updatedAt: '2026-12-26',
+  },
+  'PT-2042': {
+    patientId: 'PT-2042',
+    studyType: 'Knee AP / Lateral Post-ACL Tunnel Check',
+    fractureUnionStage: 'Graft fixation intact (Week 9)',
+    implantAlignment: 'Femoral/tibial tunnel alignment verified',
+    jointSpaceStatus: 'Normal medial/lateral joint space',
+    maxSafeRomDeg: 65,
+    weightBearingLimitPct: 100,
+    clinicianClearanceNotes:
+      'Full weight-bearing cleared for closed-chain mini squats up to 65° flexion; strictly avoid dynamic knee valgus.',
+    updatedAt: '2026-12-20',
+  },
+  'PT-2043': {
+    patientId: 'PT-2043',
+    studyType: 'Right Shoulder AP Radiograph',
+    fractureUnionStage: 'No fracture; adhesive capsulitis',
+    implantAlignment: 'Native glenohumeral joint',
+    jointSpaceStatus: 'Mild subacromial space narrowing',
+    maxSafeRomDeg: 115,
+    weightBearingLimitPct: 100,
+    clinicianClearanceNotes:
+      'Gradual scapular-plane elevation up to 115°; halt if impingement pain or upper trapezius shrug occurs.',
+    updatedAt: '2026-12-20',
+  },
+  'PT-2044': {
+    patientId: 'PT-2044',
+    studyType: 'Lumbar Spine Lateral Radiograph',
+    fractureUnionStage: 'Degenerative L4–L5 disc herniation',
+    implantAlignment: 'Native lumbar alignment',
+    jointSpaceStatus: 'Reduced L4–L5 intervertebral disc height',
+    maxSafeRomDeg: 15,
+    weightBearingLimitPct: 100,
+    clinicianClearanceNotes:
+      'Strict lumbar flexion guardrail at 15°; prioritize neutral-spine supine core bracing.',
+    updatedAt: '2026-12-15',
+  },
+};
 
 export const INITIAL_PRESCRIPTIONS = [
   {
@@ -654,7 +739,7 @@ export const INITIAL_ACTIVITIES = [
 
 export function ClinicalDataProvider({ children }) {
   const [exercises, setExercises] = useLocalStorage(
-    'therapose_exercise_library_v2',
+    'therapose_exercise_library_v3',
     INITIAL_EXERCISE_LIBRARY
   );
   const [prescriptions, setPrescriptions] = useLocalStorage(
@@ -669,6 +754,28 @@ export function ClinicalDataProvider({ children }) {
     'therapose_activities_v2',
     INITIAL_ACTIVITIES
   );
+  const [radiographicConstraints, setRadiographicConstraints] = useLocalStorage(
+    'therapose_radiographic_constraints_v1',
+    INITIAL_RADIOGRAPHIC_CONSTRAINTS
+  );
+
+  const saveRadiographicConstraint = (patientId, patientName, constraintData) => {
+    const entry = {
+      ...constraintData,
+      patientId,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    setRadiographicConstraints((prev) => ({ ...prev, [patientId]: entry }));
+    logActivity({
+      type: 'report_reviewed',
+      patientId,
+      patientName,
+      title: 'Radiographic safety constraints updated',
+      detail: `Max safe ROM ${entry.maxSafeRomDeg}° • Weight-bearing limit ${entry.weightBearingLimitPct}% BW.`,
+      reviewStatus: 'Reviewed',
+    });
+    return entry;
+  };
 
   const logActivity = ({ type, patientId, patientName, title, detail, reviewStatus = 'Monitoring' }) => {
     const entry = {
@@ -759,6 +866,8 @@ export function ClinicalDataProvider({ children }) {
         updateSessionReview,
         activities,
         logActivity,
+        radiographicConstraints,
+        saveRadiographicConstraint,
       }}
     >
       {children}

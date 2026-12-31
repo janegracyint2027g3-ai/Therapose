@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   UploadCloud,
   FileImage,
@@ -7,6 +7,7 @@ import {
   Save,
   CheckCircle2,
   AlertCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { PageHeader, DemoBanner } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
@@ -15,6 +16,7 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { EmptyState } from '@/components/common/Modal';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import { useClinicalData } from '@/contexts/ClinicalDataContext';
 
 function mapReviewKey(status) {
   if (status === 'Needs Review') return 'needs_review';
@@ -24,6 +26,7 @@ function mapReviewKey(status) {
 
 export function XrayAnalysisPage() {
   const { patients, selectedPatient, selectedPatientId, selectPatient } = usePatient();
+  const { radiographicConstraints, saveRadiographicConstraint } = useClinicalData();
   const [history, setHistory] = useLocalStorage('therapose_xray_records_v2', []);
 
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -33,6 +36,54 @@ export function XrayAnalysisPage() {
   const [reviewStatus, setReviewStatus] = useState('Needs Review');
   const [scope, setScope] = useState('selected'); // 'selected' | 'all'
   const [notice, setNotice] = useState(null);
+
+  // Radiographic Constraint Engine fields (anchored to Live Exercise Analysis & Rehab Plans)
+  const existingConstraint = radiographicConstraints[selectedPatientId] || null;
+  const [fractureUnionStage, setFractureUnionStage] = useState(
+    existingConstraint?.fractureUnionStage || ''
+  );
+  const [implantAlignment, setImplantAlignment] = useState(
+    existingConstraint?.implantAlignment || ''
+  );
+  const [jointSpaceStatus, setJointSpaceStatus] = useState(
+    existingConstraint?.jointSpaceStatus || ''
+  );
+  const [maxSafeRomDeg, setMaxSafeRomDeg] = useState(
+    existingConstraint?.maxSafeRomDeg ?? 115
+  );
+  const [weightBearingLimitPct, setWeightBearingLimitPct] = useState(
+    existingConstraint?.weightBearingLimitPct ?? 100
+  );
+
+  useEffect(() => {
+    const c = radiographicConstraints[selectedPatientId];
+    setFractureUnionStage(c?.fractureUnionStage || '');
+    setImplantAlignment(c?.implantAlignment || '');
+    setJointSpaceStatus(c?.jointSpaceStatus || '');
+    setMaxSafeRomDeg(c?.maxSafeRomDeg ?? 115);
+    setWeightBearingLimitPct(c?.weightBearingLimitPct ?? 100);
+  }, [selectedPatientId, radiographicConstraints]);
+
+  const handleSaveConstraints = (e) => {
+    e.preventDefault();
+    if (!selectedPatient) return;
+    saveRadiographicConstraint(selectedPatient.id, selectedPatient.name, {
+      studyType: fileName ? `${affectedPart} — ${fileName}` : `${affectedPart} Radiograph`,
+      fractureUnionStage: fractureUnionStage.trim() || 'Clinician reviewed',
+      implantAlignment: implantAlignment.trim() || 'Verified',
+      jointSpaceStatus: jointSpaceStatus.trim() || 'Reviewed',
+      maxSafeRomDeg: Number(maxSafeRomDeg) || 0,
+      weightBearingLimitPct: Number(weightBearingLimitPct) || 100,
+      clinicianClearanceNotes:
+        clinicalNotes.trim() ||
+        existingConstraint?.clinicianClearanceNotes ||
+        'Radiographic safety boundaries saved for live exercise guardrails.',
+    });
+    setNotice({
+      type: 'success',
+      message: `Radiographic safety constraints updated for ${selectedPatient.name} (${selectedPatient.id}): Max Safe ROM ${maxSafeRomDeg}° • Weight-Bearing Limit ${weightBearingLimitPct}% BW.`,
+    });
+  };
 
   const affectedPart = getPatientAffectedBodyPart(selectedPatient);
 
@@ -277,6 +328,99 @@ export function XrayAnalysisPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Radiographic Constraint Engine — Anchors Live Exercise Guardrails & Rehab Plans */}
+      <Card className="border-primary/30">
+        <CardHeader className="border-b border-border pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
+                <span>Radiographic Constraint Engine (Anatomical Safety Guardrails)</span>
+              </CardTitle>
+              <CardDescription>
+                Define clinician-verified anatomical boundaries from pre/post-op radiographs. These constraints automatically anchor Live Exercise Analysis safety guardrails and Rehabilitation Plans for {selectedPatient?.name} ({selectedPatient?.id}).
+              </CardDescription>
+            </div>
+            {existingConstraint?.updatedAt && (
+              <span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                Active Guardrail • Updated {existingConstraint.updatedAt}
+              </span>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="pt-5">
+          <form onSubmit={handleSaveConstraints} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-secondary">
+                  Fracture Union / Stage
+                </label>
+                <input
+                  value={fractureUnionStage}
+                  onChange={(e) => setFractureUnionStage(e.target.value)}
+                  placeholder="e.g., Prosthesis Stable (Wk 6)"
+                  className="h-11 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-secondary">
+                  Implant / Axis Alignment
+                </label>
+                <input
+                  value={implantAlignment}
+                  onChange={(e) => setImplantAlignment(e.target.value)}
+                  placeholder="e.g., Symmetric neutral axis"
+                  className="h-11 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-secondary">
+                  Joint Space Status
+                </label>
+                <input
+                  value={jointSpaceStatus}
+                  onChange={(e) => setJointSpaceStatus(e.target.value)}
+                  placeholder="e.g., Joint line preserved"
+                  className="h-11 w-full rounded-xl border border-border bg-app px-3 text-sm text-main"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-secondary">
+                  Max Safe ROM Limit (°)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="180"
+                  value={maxSafeRomDeg}
+                  onChange={(e) => setMaxSafeRomDeg(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-primary/40 bg-app px-3 text-sm font-bold text-primary"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-secondary">
+                  Weight-Bearing Limit (% BW)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={weightBearingLimitPct}
+                  onChange={(e) => setWeightBearingLimitPct(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-primary/40 bg-app px-3 text-sm font-bold text-primary"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Apply Radiographic Safety Guardrails</span>
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
       {/* Upload History */}
       <Card>

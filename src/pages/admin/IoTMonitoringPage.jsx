@@ -16,11 +16,45 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { EmptyState } from '@/components/common/Modal';
-import { usePatient } from '@/contexts/PatientContext';
+import { usePatient, getPatientCohort } from '@/contexts/PatientContext';
 import { INTEGRATION_CONFIG } from '@/services/apiArchitecture';
+
+const FUSION_PIPELINE_STAGES = [
+  {
+    stage: 'Stage 1',
+    name: 'Multi-Rate Ingestion & Clock Sync (< 8 ms)',
+    detail: 'Aligns 30–60 FPS RGB camera frames with 100 Hz BLE 5.2 IMU & plantar FSR packets via monotonic clock offset.',
+  },
+  {
+    stage: 'Stage 2',
+    name: 'Parallel Modality Preprocessing',
+    detail: 'Vision: OpenCV ROI + MediaPipe BlazePose 33-point 3D + One Euro filter. Inertial: Madgwick AHRS quaternions + CoP ADC mapping.',
+  },
+  {
+    stage: 'Stage 3',
+    name: '15-State Extended Kalman Filter (EKF) Fusion',
+    detail: 'Camera joint centers eliminate IMU translational drift while IMU quaternions preserve angles during visual occlusion.',
+  },
+  {
+    stage: 'Stage 4',
+    name: '1D-CNN + Bi-LSTM Repetition & Fatigue Inference',
+    detail: '1.5 s sliding window segments repetitions, scores form accuracy, and flags compensatory trunk lean or tremor-induced fatigue.',
+  },
+  {
+    stage: 'Stage 5',
+    name: 'Deterministic Safety Guardrails (< 45 ms Loop)',
+    detail: 'Checks live joint angles & ground-reaction forces against radiographic constraints and triggers offline voice/haptic alerts.',
+  },
+  {
+    stage: 'Stage 6',
+    name: 'Zero-Video Privacy Telemetry Sync',
+    detail: 'Raw camera video never leaves the device; compact structured angle, repetition, and symmetry summaries sync over TLS 1.3.',
+  },
+];
 
 export function IoTMonitoringPage({ audience = 'admin' }) {
   const { selectedPatient } = usePatient();
+  const patientCohort = getPatientCohort(selectedPatient);
   const [checking, setChecking] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
 
@@ -154,6 +188,62 @@ export function IoTMonitoringPage({ audience = 'admin' }) {
           <p className="mt-3 text-xs text-secondary">
             Bilateral foot-load distribution (kPa) appears when smart pressure insoles are paired.
           </p>
+        </Card>
+      </div>
+
+      {/* Recommended Hardware Topology & 6-Stage Edge-to-Cloud Sensor Fusion Pipeline */}
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Card className="xl:col-span-5">
+          <CardHeader>
+            <CardTitle className="text-base">Recommended Wearable Hardware Kit</CardTitle>
+            <CardDescription className="text-xs">
+              Target Cohort: <strong className="text-main">{patientCohort.name}</strong>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
+              <p className="font-bold text-primary">Cohort Sensor Topology</p>
+              <p className="mt-0.5 text-main">{patientCohort.sensorSetup}</p>
+            </div>
+            {[
+              {
+                name: '9-Axis Wearable IMU Nodes (2–4 Units)',
+                spec: 'Bosch BNO085 / TDK ICM-20948 • 100–200 Hz • Thigh, shank, lumbar, wrist straps',
+              },
+              {
+                name: 'Plantar Pressure & Force Insoles',
+                spec: 'FlexiForce A301 / FSR-402 (6–8 zones/foot) • 12-bit ADC at 100 Hz • CoP & % BW load',
+              },
+              {
+                name: 'Wireless SoC & Power',
+                spec: 'Nordic nRF52840 / ESP32-S3 • BLE 5.2 GATT • ≥ 10 hr LiPo IP54 medical enclosure',
+              },
+            ].map((hw) => (
+              <div key={hw.name} className="rounded-xl border border-border bg-app/60 p-3">
+                <p className="font-bold text-main">{hw.name}</p>
+                <p className="mt-0.5 text-secondary">{hw.spec}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card className="xl:col-span-7">
+          <CardHeader>
+            <CardTitle className="text-base">6-Stage Multi-Sensor Fusion Pipeline Architecture</CardTitle>
+            <CardDescription className="text-xs">
+              Hybrid Edge AI + Cloud telemetry architecture (Target KPIs: MAE ≤ 3.5°, Latency &lt; 50 ms, ICC ≥ 0.85)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2.5 sm:grid-cols-2">
+            {FUSION_PIPELINE_STAGES.map((item) => (
+              <div key={item.stage} className="rounded-xl border border-border bg-app/60 p-3 text-xs">
+                <p className="font-bold text-primary">
+                  {item.stage}: <span className="text-main">{item.name}</span>
+                </p>
+                <p className="mt-1 text-secondary">{item.detail}</p>
+              </div>
+            ))}
+          </CardContent>
         </Card>
       </div>
 

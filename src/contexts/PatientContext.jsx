@@ -44,6 +44,39 @@ export function getPatientConditionGroup(patient) {
   return 'General Rehabilitation';
 }
 
+export function getPatientCohort(patient) {
+  if (!patient) return { name: 'General MSK Rehab', sensorSetup: 'RGB Camera (30–60 FPS)' };
+  const combined = `${patient.condition || ''} ${getPatientAffectedBodyPart(patient)}`.toLowerCase();
+  if (combined.includes('tkr') || combined.includes('replacement') || combined.includes('acl')) {
+    return {
+      name: 'Post-Surgery & Joint Replacement',
+      sensorSetup: 'Pre/Post-Op X-Rays + Plantar Pressure Insoles + Thigh/Shank IMUs + Camera',
+    };
+  }
+  if (combined.includes('stroke') || combined.includes('neuro')) {
+    return {
+      name: 'Stroke & Neurological Rehabilitation',
+      sensorSetup: 'Multi-Limb 9-Axis IMUs + Force/Balance Mat + Frontal Vision Tracking',
+    };
+  }
+  if (combined.includes('lumbar') || combined.includes('neck') || combined.includes('cervical') || combined.includes('disc')) {
+    return {
+      name: 'Chronic Neck & Lower Back Pain',
+      sensorSetup: 'RGB Camera + Upper-Thoracic Posture IMU + Vernacular Voice Agent',
+    };
+  }
+  if ((patient.age || 0) >= 68) {
+    return {
+      name: 'Geriatric Mobility & Fall Prevention',
+      sensorSetup: 'Tablet Camera + Smart Footwear Pressure Sensors + Anomaly Detector',
+    };
+  }
+  return {
+    name: 'Sports Injury & Orthopedic Rehab',
+    sensorSetup: '60 FPS RGB/Depth Camera + Bilateral Ground-Reaction Force Sensors',
+  };
+}
+
 export function PatientProvider({ children }) {
   const [patients, setPatients] = useLocalStorage('therapose_patients_v1', DEMO_PATIENTS);
   const [selectedPatientId, setSelectedPatientId] = useLocalStorage(

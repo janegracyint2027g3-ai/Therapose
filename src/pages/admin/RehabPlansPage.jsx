@@ -14,12 +14,18 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { EmptyState } from '@/components/common/Modal';
-import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
+import {
+  usePatient,
+  getPatientAffectedBodyPart,
+  getPatientCohort,
+} from '@/contexts/PatientContext';
 import { useClinicalData } from '@/contexts/ClinicalDataContext';
 
 export function RehabPlansPage() {
   const { patients, selectedPatient, selectedPatientId, selectPatient } = usePatient();
-  const { exercises, prescriptions, addPrescription } = useClinicalData();
+  const { exercises, prescriptions, addPrescription, radiographicConstraints } = useClinicalData();
+  const activeConstraint = radiographicConstraints[selectedPatientId] || null;
+  const patientCohort = getPatientCohort(selectedPatient);
 
   const [scope, setScope] = useState('selected'); // 'selected' | 'all'
   const [exerciseId, setExerciseId] = useState(exercises[0]?.id || '');
@@ -30,6 +36,9 @@ export function RehabPlansPage() {
   const [refMin, setRefMin] = useState(exercises[0]?.referenceAngleMin ?? 0);
   const [refMax, setRefMax] = useState(exercises[0]?.referenceAngleMax ?? 115);
   const [targetRom, setTargetRom] = useState(exercises[0]?.prescribedRom || '0° – 115°');
+  const [weightBearingPct, setWeightBearingPct] = useState(
+    activeConstraint?.weightBearingLimitPct ?? 100
+  );
   const [sets, setSets] = useState(exercises[0]?.defaultSets ?? 3);
   const [reps, setReps] = useState(exercises[0]?.defaultReps ?? 10);
   const [durationMin, setDurationMin] = useState(exercises[0]?.defaultDurationMin ?? 8);
@@ -41,8 +50,15 @@ export function RehabPlansPage() {
   useEffect(() => {
     if (selectedPatient) {
       setTargetBodyPart(getPatientAffectedBodyPart(selectedPatient));
+      const c = radiographicConstraints[selectedPatient.id];
+      if (c) {
+        setWeightBearingPct(c.weightBearingLimitPct ?? 100);
+        if (c.maxSafeRomDeg) setRefMax(c.maxSafeRomDeg);
+      } else {
+        setWeightBearingPct(100);
+      }
     }
-  }, [selectedPatient?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedPatient?.id, radiographicConstraints]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleExerciseChange = (newExId) => {
     setExerciseId(newExId);
@@ -78,6 +94,8 @@ export function RehabPlansPage() {
       reps: Number(reps) || 10,
       durationMin: Number(durationMin) || 8,
       holdSec: Number(holdSec) || 2,
+      weightBearingLimitPct: Number(weightBearingPct) || 100,
+      sensorTopology: patientCohort.sensorSetup,
       movementRestrictions:
         movementRestrictions.trim() || 'Stop if pain exceeds 3/10 VAS or compensation occurs.',
       clinicalInstructions:
@@ -300,7 +318,22 @@ export function RehabPlansPage() {
                 />
               </div>
 
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="space-y-1.5">
+                <label htmlFor="rx-wb" className="text-xs font-semibold text-secondary">
+                  Weight-Bearing Limit (% BW)
+                </label>
+                <input
+                  id="rx-wb"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={weightBearingPct}
+                  onChange={(e) => setWeightBearingPct(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-primary/40 bg-app px-3 text-sm font-bold text-primary"
+                />
+              </div>
+
+              <div className="space-y-1.5">
                 <label htmlFor="rx-restrictions" className="text-xs font-semibold text-secondary">
                   Movement Restrictions
                 </label>
@@ -308,10 +341,15 @@ export function RehabPlansPage() {
                   id="rx-restrictions"
                   value={movementRestrictions}
                   onChange={(e) => setMovementRestrictions(e.target.value)}
-                  placeholder="e.g., Do not exceed 90° abduction; avoid trunk lateral lean"
+                  placeholder="e.g., Avoid trunk lateral lean"
                   className="h-11 w-full rounded-xl border border-border bg-app px-3.5 text-sm text-main"
                 />
               </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-app/60 px-3.5 py-2.5 text-xs text-secondary">
+              <strong className="text-main">Recommended Sensor Setup ({patientCohort.name}):</strong>{' '}
+              {patientCohort.sensorSetup}
             </div>
 
             <div className="space-y-1.5">

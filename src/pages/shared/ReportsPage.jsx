@@ -5,6 +5,7 @@ import {
   Printer,
   CheckCircle2,
   UserCheck,
+  FileJson,
 } from 'lucide-react';
 import { PageHeader, DemoBanner } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
@@ -88,6 +89,92 @@ export function ReportsPage({ role = 'admin' }) {
     link.click();
     URL.revokeObjectURL(url);
     setDownloadedId('clinical-export');
+    setTimeout(() => setDownloadedId(null), 2500);
+  };
+
+  const handleExportFhirBundle = () => {
+    if (!selectedPatient) return;
+    const fhirBundle = {
+      resourceType: 'Bundle',
+      id: `therapose-fhir-${selectedPatient.id.toLowerCase()}`,
+      type: 'document',
+      timestamp: new Date().toISOString(),
+      meta: {
+        profile: ['http://hl7.org/fhir/StructureDefinition/Bundle'],
+        tag: [{ system: 'https://abdm.gov.in/fhir', code: 'ABDM-Rehab-Summary' }],
+      },
+      entry: [
+        {
+          resource: {
+            resourceType: 'Patient',
+            id: selectedPatient.id,
+            name: [{ text: selectedPatient.name }],
+            gender: (selectedPatient.gender || 'unknown').toLowerCase(),
+            extension: [
+              { url: 'https://therapose.org/fhir/rehab-stage', valueString: selectedPatient.stage },
+              {
+                url: 'https://therapose.org/fhir/affected-body-part',
+                valueString: getPatientAffectedBodyPart(selectedPatient),
+              },
+            ],
+          },
+        },
+        ...patientSessions.map((s) => ({
+          resource: {
+            resourceType: 'Observation',
+            id: s.id,
+            status: s.reviewStatus === 'Reviewed' ? 'final' : 'preliminary',
+            category: [
+              {
+                coding: [
+                  {
+                    system: 'http://terminology.hl7.org/CodeSystem/observation-category',
+                    code: 'therapy',
+                    display: 'Physiotherapy Session Measurement',
+                  },
+                ],
+              },
+            ],
+            code: {
+              text: `${s.exerciseName} — Joint Range of Motion & Repetitions`,
+            },
+            subject: { reference: `Patient/${selectedPatient.id}` },
+            effectiveDateTime: s.date,
+            valueQuantity: {
+              value: s.measuredRomDeg || 0,
+              unit: 'deg',
+              system: 'http://unitsofmeasure.org',
+              code: 'deg',
+            },
+            component: [
+              {
+                code: { text: 'Completed Repetitions' },
+                valueQuantity: { value: s.completedReps, unit: 'reps' },
+              },
+              {
+                code: { text: 'Prescribed Repetitions' },
+                valueQuantity: { value: s.prescribedReps, unit: 'reps' },
+              },
+            ],
+            note: [
+              { text: s.romObservation },
+              ...(s.therapistComments ? [{ text: s.therapistComments }] : []),
+            ],
+          },
+        })),
+      ],
+    };
+
+    const blob = new Blob([JSON.stringify(fhirBundle, null, 2)], {
+      type: 'application/fhir+json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${selectedPatient.id}-hl7-fhir-r4.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setDownloadedId('fhir-export');
     setTimeout(() => setDownloadedId(null), 2500);
   };
 
@@ -181,6 +268,19 @@ export function ReportsPage({ role = 'admin' }) {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <Button variant="outline" onClick={handleExportFhirBundle}>
+              {downloadedId === 'fhir-export' ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4 text-correct" />
+                  <span>FHIR R4 Exported</span>
+                </>
+              ) : (
+                <>
+                  <FileJson className="h-4 w-4" />
+                  <span>Export HL7 FHIR R4</span>
+                </>
+              )}
+            </Button>
             <Button variant="outline" onClick={handleExportClinicalReport}>
               {downloadedId === 'clinical-export' ? (
                 <>
