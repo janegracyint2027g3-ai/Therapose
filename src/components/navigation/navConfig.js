@@ -1,0 +1,51 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  ScanLine,
+  Dumbbell,
+  ClipboardList,
+  Activity,
+  FileImage,
+  CalendarDays,
+  FileBarChart2,
+  Bell,
+  Settings,
+  UserCircle2,
+  Camera,
+  TrendingUp,
+  Watch,
+  Video,
+  History,
+} from 'lucide-react';
+
+export const ADMIN_NAV_ITEMS = [
+  { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
+  { label: 'Patients', to: '/admin/patients', icon: Users },
+  { label: 'AI Analysis', to: '/admin/ai-analysis', icon: ScanLine },
+  { label: 'Video Analysis', to: '/admin/video-analysis', icon: Video },
+  { label: 'Video History', to: '/admin/video-history', icon: History },
+  { label: 'Exercise Management', to: '/admin/exercises', icon: Dumbbell },
+  { label: 'Rehabilitation Plans', to: '/admin/rehab-plans', icon: ClipboardList },
+  { label: 'IoT Monitoring', to: '/admin/iot-monitoring', icon: Activity },
+  { label: 'X-ray Analysis', to: '/admin/xray-analysis', icon: FileImage },
+  { label: 'Appointments', to: '/admin/appointments', icon: CalendarDays },
+  { label: 'Reports', to: '/admin/reports', icon: FileBarChart2 },
+  { label: 'Notifications', to: '/admin/notifications', icon: Bell, badge: '3' },
+  { label: 'Settings', to: '/admin/settings', icon: Settings },
+];
+
+export const PATIENT_NAV_ITEMS = [
+  { label: 'Dashboard', to: '/patient/dashboard', icon: LayoutDashboard },
+  { label: 'My Profile', to: '/patient/profile', icon: UserCircle2 },
+  { label: 'My Exercises', to: '/patient/exercises', icon: Dumbbell },
+  { label: 'AI Exercise Assistant', to: '/patient/ai-assistant', icon: Camera },
+  { label: 'Video History', to: '/patient/video-history', icon: History },
+  { label: 'Posture Analysis', to: '/patient/posture-analysis', icon: ScanLine },
+  { label: 'My Progress', to: '/patient/progress', icon: TrendingUp },
+  { label: 'Wearable Monitoring', to: '/patient/wearables', icon: Watch },
+  { label: 'Appointments', to: '/patient/appointments', icon: CalendarDays },
+  { label: 'My Reports', to: '/patient/reports', icon: FileBarChart2 },
+  { label: 'Notifications', to: '/patient/notifications', icon: Bell, badge: '2' },
+  { label: 'Settings', to: '/patient/settings', icon: Settings },
+];

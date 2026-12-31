@@ -1,0 +1,149 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * THERAPOSE Official Design System Tokens
+ * Light & Dark Theme CSS Variables
+ */
+:root {
+  /* RGB triplets for Tailwind opacity support */
+  --bg-app: 246 249 250;              /* #F6F9FA */
+  --bg-card: 255 255 255;             /* #FFFFFF */
+  --bg-muted: 235 242 244;
+  --border-subtle: 214 226 230;
+  --text-main: 16 42 51;              /* #102A33 */
+  --text-secondary: 79 102 112;       /* #4F6670 */
+  --color-primary: 15 118 110;        /* #0F766E */
+  --color-primary-foreground: 255 255 255;
+  --color-ai: 79 70 229;              /* #4F46E5 */
+  --color-ai-foreground: 255 255 255;
+  --color-correct: 21 128 61;         /* #15803D */
+  --color-adjust: 180 83 9;           /* #B45309 */
+  --color-unsafe: 185 28 28;          /* #B91C1C */
+
+  /* Exact hex values for SVG & Recharts */
+  --hex-app: #F6F9FA;
+  --hex-card: #FFFFFF;
+  --hex-text: #102A33;
+  --hex-secondary: #4F6670;
+  --hex-primary: #0F766E;
+  --hex-ai: #4F46E5;
+  --hex-correct: #15803D;
+  --hex-adjust: #B45309;
+  --hex-unsafe: #B91C1C;
+  --hex-border: #D6E2E6;
+}
+
+.dark {
+  --bg-app: 14 23 27;                 /* #0E171B */
+  --bg-card: 22 35 41;                /* #162329 */
+  --bg-muted: 29 45 53;
+  --border-subtle: 38 58 67;
+  --text-main: 230 240 242;           /* #E6F0F2 */
+  --text-secondary: 157 178 186;      /* #9DB2BA */
+  --color-primary: 45 212 191;        /* #2DD4BF */
+  --color-primary-foreground: 14 23 27;
+  --color-ai: 165 180 252;            /* #A5B4FC */
+  --color-ai-foreground: 14 23 27;
+  --color-correct: 74 222 128;        /* #4ADE80 */
+  --color-adjust: 251 191 36;         /* #FBBF24 */
+  --color-unsafe: 248 113 113;        /* #F87171 */
+
+  --hex-app: #0E171B;
+  --hex-card: #162329;
+  --hex-text: #E6F0F2;
+  --hex-secondary: #9DB2BA;
+  --hex-primary: #2DD4BF;
+  --hex-ai: #A5B4FC;
+  --hex-correct: #4ADE80;
+  --hex-adjust: #FBBF24;
+  --hex-unsafe: #F87171;
+  --hex-border: #263A43;
+}
+
+/* All-age accessible root text-size scaling */
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+html.text-size-normal {
+  font-size: 16px;
+}
+
+html.text-size-large {
+  font-size: 18px;
+}
+
+html.text-size-xlarge {
+  font-size: 20px;
+}
+
+body {
+  background-color: rgb(var(--bg-app));
+  color: rgb(var(--text-main));
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Accessible visible focus rings for keyboard navigation */
+*:focus-visible {
+  outline: 3px solid rgb(var(--color-primary));
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Reduced motion support (both OS preference and app toggle) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--bg-app));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--border-subtle));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--text-secondary) / 0.5);
+}
+
+/* Skip link for screen readers / keyboard users */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 12px 20px;
+  background: rgb(var(--color-primary));
+  color: rgb(var(--color-primary-foreground));
+  font-weight: 600;
+  border-radius: 10px;
+}
+.skip-link:focus {
+  top: 16px;
+}

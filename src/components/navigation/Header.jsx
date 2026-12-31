@@ -1,0 +1,70 @@
+import React from 'react';
+import { Menu, Bell, ArrowLeftRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ThemeToggle, TextSizeControl } from '@/components/common/AccessibilityControls';
+import { TheraposeLogo } from '@/components/common/TheraposeLogo';
+
+export function Header({ onOpenMobile, user, onSwitchRole }) {
+  const notificationsPath =
+    user?.role === 'admin' ? '/admin/notifications' : '/patient/notifications';
+
+  return (
+    <header className="sticky top-0 z-20 border-b border-border bg-card/90 backdrop-blur-md">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onOpenMobile}
+            aria-label="Open navigation menu"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-main hover:bg-muted lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+
+          <div className="lg:hidden">
+            <TheraposeLogo size="sm" subtitle={false} />
+          </div>
+
+          <div className="hidden lg:flex lg:flex-col">
+            <span className="text-xs font-semibold uppercase tracking-wider text-secondary">
+              THERAPOSE Care Workspace
+            </span>
+            <span className="text-sm font-bold text-main">
+              {user?.role === 'admin'
+                ? 'Physiotherapist Clinical Console'
+                : `Welcome back, ${user?.name?.split(' ')[0] || 'Patient'}`}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Quick demo role switcher for presentation ease */}
+          <button
+            type="button"
+            onClick={onSwitchRole}
+            title="Switch between Admin and Patient demo views"
+            className="hidden h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-main transition-colors hover:bg-muted sm:inline-flex"
+          >
+            <ArrowLeftRight className="h-4 w-4 text-ai" aria-hidden="true" />
+            <span>{user?.role === 'admin' ? 'Preview Patient' : 'Preview Admin'}</span>
+          </button>
+
+          <div className="hidden md:block">
+            <TextSizeControl compact />
+          </div>
+
+          <ThemeToggle />
+
+          <Link
+            to={notificationsPath}
+            aria-label="View notifications"
+            className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-main transition-colors hover:bg-muted"
+          >
+            <Bell className="h-5 w-5" aria-hidden="true" />
+            <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-ai ring-2 ring-card" />
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
