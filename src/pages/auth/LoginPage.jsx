@@ -75,9 +75,9 @@ export function LoginPage() {
       <main className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:pt-8">
         {/* Left brand & accessibility overview */}
         <section className="space-y-6 lg:col-span-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-ai/30 bg-ai/10 px-4 py-1.5 text-xs font-semibold text-ai">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Final-Year Project Demo Prototype</span>
+            <span>Intelligent Physiotherapy &amp; Rehabilitation Platform</span>
           </div>
 
           <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-main sm:text-4xl lg:text-5xl">

@@ -51,10 +51,6 @@ export function DashboardLayout({ role }) {
         >
           <Outlet />
         </main>
-
-        <footer className="border-t border-border bg-card/60 px-4 py-4 text-center text-xs text-secondary sm:px-6 lg:px-8">
-          <strong className="text-main">THERAPOSE</strong> — Final-Year B.E. Computer Science Project Prototype. All clinical metrics, AI overlays, X-ray notes, and sensor readings are simulated demo data.
-        </footer>
       </div>
     </div>
   );
