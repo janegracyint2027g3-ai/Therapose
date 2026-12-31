@@ -2,7 +2,17 @@ import React from 'react';
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/utils';
 
-export function StatCard({ title, value, subtitle, icon: Icon, trend, accent = 'primary', className }) {
+export function StatCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  trend,
+  accent = 'primary',
+  className,
+  onClick,
+  active = false,
+}) {
   const accentStyles = {
     primary: 'bg-primary/12 text-primary',
     ai: 'bg-ai/12 text-ai',
@@ -12,7 +22,28 @@ export function StatCard({ title, value, subtitle, icon: Icon, trend, accent = '
   };
 
   return (
-    <Card className={cn('p-5 hover:shadow-card-hover', className)}>
+    <Card
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-pressed={onClick ? active : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={cn(
+        'p-5 transition-all hover:shadow-card-hover',
+        onClick && 'cursor-pointer select-none hover:border-primary/50',
+        active && 'border-primary bg-primary/5 ring-2 ring-primary/30',
+        className
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5">
           <p className="text-sm font-medium text-secondary">{title}</p>
@@ -24,14 +55,21 @@ export function StatCard({ title, value, subtitle, icon: Icon, trend, accent = '
           </div>
         )}
       </div>
-      {(subtitle || trend) && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium">
-          {trend && (
-            <span className="rounded-full bg-correct/12 px-2.5 py-0.5 font-semibold text-correct">
-              {trend}
+      {(subtitle || trend || onClick) && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+          <div className="flex flex-wrap items-center gap-2">
+            {trend && (
+              <span className="rounded-full bg-correct/12 px-2.5 py-0.5 font-semibold text-correct">
+                {trend}
+              </span>
+            )}
+            {subtitle && <span className="text-secondary">{subtitle}</span>}
+          </div>
+          {onClick && (
+            <span className="text-[11px] font-semibold text-primary">
+              {active ? 'Hide details ▲' : 'Drill down ▼'}
             </span>
           )}
-          {subtitle && <span className="text-secondary">{subtitle}</span>}
         </div>
       )}
     </Card>

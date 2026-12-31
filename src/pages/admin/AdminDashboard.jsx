@@ -100,6 +100,11 @@ export function AdminDashboard() {
   const [activeDayFilter, setActiveDayFilter] = useState(null);
   const [drillSessionId, setDrillSessionId] = useState(null);
   const [collapsedGroups, setCollapsedGroups] = useState({});
+  const [activeStatDrill, setActiveStatDrill] = useState(null);
+
+  const toggleStatDrill = (key) => {
+    setActiveStatDrill((prev) => (prev === key ? null : key));
+  };
 
   const toggleGroupCollapse = (groupName) => {
     setCollapsedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
@@ -447,7 +452,7 @@ export function AdminDashboard() {
         </div>
       )}
 
-      {/* Clinic-Wide Triage KPI Strip (reflects active cross-filters) */}
+      {/* Clinic-Wide Triage KPI Strip (reflects active cross-filters & supports click drill-down) */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title={hasActiveFilters ? 'Matching Patients' : 'Total Patients'}
@@ -457,6 +462,8 @@ export function AdminDashboard() {
           }
           icon={Users}
           accent="primary"
+          active={activeStatDrill === 'patients'}
+          onClick={() => toggleStatDrill('patients')}
         />
         <StatCard
           title="Patients Requiring Attention"
@@ -464,6 +471,8 @@ export function AdminDashboard() {
           subtitle="Flagged deviations awaiting PT review"
           icon={AlertTriangle}
           accent="adjust"
+          active={activeStatDrill === 'attention'}
+          onClick={() => toggleStatDrill('attention')}
         />
         <StatCard
           title="Exercise Sessions Reviewed"
@@ -471,6 +480,8 @@ export function AdminDashboard() {
           subtitle="Clinician-verified session logs"
           icon={ClipboardCheck}
           accent="ai"
+          active={activeStatDrill === 'reviewed'}
+          onClick={() => toggleStatDrill('reviewed')}
         />
         <StatCard
           title="Prescribed Rep Adherence"
@@ -478,6 +489,8 @@ export function AdminDashboard() {
           subtitle={`${prescriptions.length} active rehab protocols`}
           icon={Repeat}
           accent="correct"
+          active={activeStatDrill === 'adherence'}
+          onClick={() => toggleStatDrill('adherence')}
         />
         <StatCard
           title="Patients Near / At ROM Target"
@@ -485,6 +498,8 @@ export function AdminDashboard() {
           subtitle="Within 5° of prescribed joint target"
           icon={Target}
           accent="correct"
+          active={activeStatDrill === 'rom_target'}
+          onClick={() => toggleStatDrill('rom_target')}
         />
         <StatCard
           title="Movement Deviations Flagged"
@@ -492,6 +507,8 @@ export function AdminDashboard() {
           subtitle={`Across ${filteredSessions.length} recorded sessions`}
           icon={ShieldAlert}
           accent="unsafe"
+          active={activeStatDrill === 'deviations'}
+          onClick={() => toggleStatDrill('deviations')}
         />
         <StatCard
           title="Clinical Reports Uploaded"
@@ -499,6 +516,8 @@ export function AdminDashboard() {
           subtitle="Assessments & prescriptions on file"
           icon={FileUp}
           accent="primary"
+          active={activeStatDrill === 'reports'}
+          onClick={() => toggleStatDrill('reports')}
         />
         <StatCard
           title="Scheduled Follow-Up Visits"
@@ -510,8 +529,257 @@ export function AdminDashboard() {
           }
           icon={CalendarDays}
           accent="ai"
+          active={activeStatDrill === 'appointments'}
+          onClick={() => toggleStatDrill('appointments')}
         />
       </div>
+
+      {/* Interactive KPI Stat Card Drill-Down Drawer */}
+      {activeStatDrill && (
+        <Card className="border-primary/40 bg-card shadow-md">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
+            <div>
+              <CardTitle className="text-base">
+                {activeStatDrill === 'patients' && 'Drill-Down: Active Caseload by Condition'}
+                {activeStatDrill === 'attention' && 'Drill-Down: Patients Flagged for Physiotherapist Review'}
+                {activeStatDrill === 'reviewed' && 'Drill-Down: Session Review Status Breakdown'}
+                {activeStatDrill === 'adherence' && 'Drill-Down: Per-Patient Repetition Adherence'}
+                {activeStatDrill === 'rom_target' && 'Drill-Down: ROM Target Attainment by Patient'}
+                {activeStatDrill === 'deviations' && 'Drill-Down: Flagged Movement Deviations Log'}
+                {activeStatDrill === 'reports' && 'Drill-Down: Uploaded Clinical Reports'}
+                {activeStatDrill === 'appointments' && 'Drill-Down: Scheduled Follow-Up Visits'}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Click any patient entry to focus their individual analytics below.
+              </CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setActiveStatDrill(null)}>
+              <X className="h-4 w-4" aria-hidden="true" />
+              <span>Close</span>
+            </Button>
+          </CardHeader>
+
+          <CardContent className="pt-4">
+            {activeStatDrill === 'patients' && (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {patients
+                  .filter((p) => matchingPatientIds.has(p.id))
+                  .map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => selectPatient(p.id)}
+                      className="rounded-xl border border-border bg-app/60 p-3.5 text-left text-xs transition-colors hover:border-primary/50"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-primary">{p.id}</span>
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-main">
+                          {getPatientConditionGroup(p)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm font-bold text-main">{p.name}</p>
+                      <p className="text-secondary">{p.condition} • {p.stage}</p>
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            {activeStatDrill === 'attention' && (
+              <div className="space-y-2.5">
+                {attentionSessions.filter((s) => s.reviewStatus === 'Needs Review').length === 0 ? (
+                  <p className="text-xs text-secondary">All matching patients have been reviewed.</p>
+                ) : (
+                  attentionSessions
+                    .filter((s) => s.reviewStatus === 'Needs Review')
+                    .map((s) => (
+                      <div
+                        key={s.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-adjust/35 bg-adjust/10 p-3.5 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-main">
+                            {s.patientName} ({s.patientId}) — {s.exerciseName}
+                          </p>
+                          <p className="text-secondary">
+                            {s.romObservation} • Deviations: {(s.deviations || []).join('; ')}
+                          </p>
+                        </div>
+                        <Button size="sm" onClick={() => handleOpenReview(s.patientId)}>
+                          Review Now
+                        </Button>
+                      </div>
+                    ))
+                )}
+              </div>
+            )}
+
+            {activeStatDrill === 'reviewed' && (
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {filteredSessions.slice(0, 6).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      selectPatient(s.patientId);
+                      setDrillSessionId(s.id);
+                    }}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-border bg-app/60 p-3 text-left text-xs hover:border-primary/40"
+                  >
+                    <div>
+                      <p className="font-bold text-main">{s.patientName} ({s.patientId})</p>
+                      <p className="text-secondary">{s.exerciseName} • {s.date}</p>
+                    </div>
+                    <StatusBadge status={mapReviewStatusKey(s.reviewStatus)} showIcon={false} />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {activeStatDrill === 'adherence' && (
+              <div className="grid gap-3 md:grid-cols-2">
+                {attentionSessions.map((s) => {
+                  const pct = s.prescribedReps
+                    ? Math.min(100, Math.round((s.completedReps / s.prescribedReps) * 100))
+                    : 0;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => selectPatient(s.patientId)}
+                      className="space-y-1.5 rounded-xl border border-border bg-app/60 p-3.5 text-left text-xs hover:border-primary/40"
+                    >
+                      <div className="flex items-center justify-between font-bold">
+                        <span className="text-main">{s.patientName} ({s.patientId})</span>
+                        <span className="text-primary">
+                          {s.completedReps}/{s.prescribedReps} reps ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                      </div>
+                      <p className="text-secondary">{s.exerciseName} • {s.date}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeStatDrill === 'rom_target' && (
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {attentionSessions.map((s) => {
+                  const isMet =
+                    s.prescribedRomDeg <= 20
+                      ? s.measuredRomDeg <= s.prescribedRomDeg
+                      : s.measuredRomDeg >= s.prescribedRomDeg - 5;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => selectPatient(s.patientId)}
+                      className="space-y-1 rounded-xl border border-border bg-app/60 p-3.5 text-left text-xs hover:border-primary/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-main">{s.patientName}</span>
+                        <StatusBadge
+                          status={isMet ? 'reviewed' : 'needs_review'}
+                          label={isMet ? 'On Target' : 'Below / Over Limit'}
+                          showIcon={false}
+                        />
+                      </div>
+                      <p className="font-semibold text-primary">
+                        Measured: {s.measuredJointAngle} vs. Target: {s.prescribedRomDeg}°
+                      </p>
+                      <p className="text-secondary">{s.affectedBodyPart} • {s.date}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeStatDrill === 'deviations' && (
+              <div className="space-y-2">
+                {filteredSessions
+                  .filter((s) => (s.deviations || []).some((d) => categorizeDeviation(d) !== null))
+                  .slice(0, 6)
+                  .map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-app/60 p-3 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-main">
+                          {s.patientName} ({s.patientId}) — {s.exerciseName} ({s.date})
+                        </p>
+                        <p className="text-adjust font-medium">{(s.deviations || []).join('; ')}</p>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => handleOpenReview(s.patientId)}>
+                        Inspect
+                      </Button>
+                    </div>
+                  ))}
+              </div>
+            )}
+
+            {activeStatDrill === 'reports' && (
+              <div className="space-y-3">
+                {uploadedReportsCount === 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-app/50 p-4 text-xs">
+                    <span className="text-secondary">
+                      No clinical assessment documents uploaded yet for the active caseload.
+                    </span>
+                    <Link to="/admin/clinical-reports">
+                      <Button size="sm">Upload Clinical Reports</Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {savedReports
+                      .filter((r) => matchingPatientIds.has(r.patientId))
+                      .map((r) => (
+                        <div
+                          key={r.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-app/60 p-3 text-xs"
+                        >
+                          <div>
+                            <p className="font-bold text-main">{r.docTitle}</p>
+                            <p className="text-secondary">
+                              {r.patientName} ({r.patientId}) • {r.fileName}
+                            </p>
+                          </div>
+                          <StatusBadge status="completed" label="Saved" showIcon={false} />
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeStatDrill === 'appointments' && (
+              <div className="grid gap-3 md:grid-cols-2">
+                {matchingAppointments.map((apt) => (
+                  <button
+                    key={apt.id}
+                    type="button"
+                    onClick={() => selectPatient(apt.patientId)}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-border bg-app/60 p-3.5 text-left text-xs hover:border-primary/40"
+                  >
+                    <div>
+                      <p className="font-bold text-main">
+                        {apt.patientName} ({apt.patientId})
+                      </p>
+                      <p className="text-secondary">{apt.type}</p>
+                      <p className="mt-1 font-semibold text-primary">
+                        {apt.date} • {apt.time}
+                      </p>
+                    </div>
+                    <StatusBadge status={apt.status} showIcon={false} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* SECTION 1: Priority Clinical Triage */}
       <Card className="border-primary/25">
