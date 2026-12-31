@@ -67,7 +67,7 @@ export function StatCard({
           </div>
           {onClick && (
             <span className="text-[11px] font-semibold text-primary">
-              {active ? 'Hide details ▲' : 'Drill down ▼'}
+              {active ? 'Hide details ▲' : 'View details ▼'}
             </span>
           )}
         </div>

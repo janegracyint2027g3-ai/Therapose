@@ -192,7 +192,7 @@ export function RomProgressChart({ data, activeSessionId, onSelectSession }) {
           <Tooltip
             content={
               <CustomTooltip
-                hint={onSelectSession ? 'Click point to drill down into session details' : undefined}
+                hint={onSelectSession ? 'Click point to view session details' : undefined}
               />
             }
           />
@@ -259,7 +259,7 @@ export function RepetitionPerformanceChart({ data, activeSessionId, onSelectSess
           <Tooltip
             content={
               <CustomTooltip
-                hint={onSelectSession ? 'Click bar to drill down into session details' : undefined}
+                hint={onSelectSession ? 'Click bar to view session details' : undefined}
               />
             }
           />
@@ -314,7 +314,7 @@ export function DeviationTrendChart({ data, activeSessionId, onSelectSession }) 
           <Tooltip
             content={
               <CustomTooltip
-                hint={onSelectSession ? 'Click bar to drill down into session details' : undefined}
+                hint={onSelectSession ? 'Click bar to view session details' : undefined}
               />
             }
           />

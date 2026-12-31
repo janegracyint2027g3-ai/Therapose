@@ -379,7 +379,7 @@ export function AdminDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Clinical Overview"
-        description="Interactive clinical analytics: click any chart slice, bar, or session point to cross-filter patients and drill down into session measurements."
+        description="Interactive clinical analytics: click any card, chart slice, bar, or session point to filter patients and inspect session measurements."
         actions={
           <>
             <Link to="/admin/live-analysis">
@@ -413,7 +413,7 @@ export function AdminDashboard() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 font-bold text-primary">
               <Filter className="h-4 w-4" aria-hidden="true" />
-              Active Drill-Down Filters:
+              Active Filters:
             </span>
             {activeRegionFilter && (
               <button
@@ -540,14 +540,14 @@ export function AdminDashboard() {
           <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
             <div>
               <CardTitle className="text-base">
-                {activeStatDrill === 'patients' && 'Drill-Down: Active Caseload by Condition'}
-                {activeStatDrill === 'attention' && 'Drill-Down: Patients Flagged for Physiotherapist Review'}
-                {activeStatDrill === 'reviewed' && 'Drill-Down: Session Review Status Breakdown'}
-                {activeStatDrill === 'adherence' && 'Drill-Down: Per-Patient Repetition Adherence'}
-                {activeStatDrill === 'rom_target' && 'Drill-Down: ROM Target Attainment by Patient'}
-                {activeStatDrill === 'deviations' && 'Drill-Down: Flagged Movement Deviations Log'}
-                {activeStatDrill === 'reports' && 'Drill-Down: Uploaded Clinical Reports'}
-                {activeStatDrill === 'appointments' && 'Drill-Down: Scheduled Follow-Up Visits'}
+                {activeStatDrill === 'patients' && 'Active Caseload by Condition'}
+                {activeStatDrill === 'attention' && 'Patients Flagged for Physiotherapist Review'}
+                {activeStatDrill === 'reviewed' && 'Session Review Status Breakdown'}
+                {activeStatDrill === 'adherence' && 'Per-Patient Repetition Adherence'}
+                {activeStatDrill === 'rom_target' && 'ROM Target Attainment by Patient'}
+                {activeStatDrill === 'deviations' && 'Flagged Movement Deviations Log'}
+                {activeStatDrill === 'reports' && 'Uploaded Clinical Reports'}
+                {activeStatDrill === 'appointments' && 'Scheduled Follow-Up Visits'}
               </CardTitle>
               <CardDescription className="text-xs">
                 Click any patient entry to focus their individual analytics below.
@@ -804,7 +804,7 @@ export function AdminDashboard() {
           {attentionSessions.length === 0 ? (
             <EmptyState
               title="No patients match the active chart filters"
-              description="Clear one or more drill-down filters above to view all patients."
+              description="Clear one or more active filters above to view all patients."
               action={
                 <Button variant="outline" size="sm" onClick={clearAllFilters}>
                   Reset Filters
@@ -948,7 +948,7 @@ export function AdminDashboard() {
             <p className="flex items-center gap-1.5 text-xs text-secondary">
               <MousePointerClick className="h-3.5 w-3.5 text-primary shrink-0" />
               <span>
-                Click any session point or bar across the 3 charts below to drill down into that exact session&apos;s clinical measurements.
+                Click any session point or bar across the 3 charts below to inspect that exact session&apos;s clinical measurements.
               </span>
             </p>
           </div>
@@ -1098,7 +1098,7 @@ export function AdminDashboard() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <CardTitle className="text-base">
-                          Session Drill-Down: {drilledSession.exerciseName} ({drilledSession.id})
+                          Session Details: {drilledSession.exerciseName} ({drilledSession.id})
                         </CardTitle>
                         <StatusBadge status={mapReviewStatusKey(drilledSession.reviewStatus)} />
                       </div>
@@ -1274,7 +1274,7 @@ export function AdminDashboard() {
             <CardTitle>Recent Clinical Activity</CardTitle>
             <CardDescription>
               {hasActiveFilters
-                ? 'Filtered to patients matching your active chart drill-down selection'
+                ? 'Filtered to patients matching your active chart selection'
                 : 'Latest clinical report uploads, completed sessions, physiotherapist reviews, and prescription updates'}
             </CardDescription>
           </CardHeader>
