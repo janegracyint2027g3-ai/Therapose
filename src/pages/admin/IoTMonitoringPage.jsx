@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { Watch, Wifi, WifiOff, BatteryCharging, Activity, Gauge, RefreshCw } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Watch, Wifi, WifiOff, BatteryCharging, Activity, Gauge, RefreshCw, UserCheck } from 'lucide-react';
 import { PageHeader, DemoBanner, StatCard } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { SensorTelemetryChart } from '@/components/dashboard/Charts';
 import { IOT_TELEMETRY_SERIES } from '@/services/demoData';
+import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
 
 const DEVICES = [
   {
@@ -51,10 +52,47 @@ const DEVICES = [
 ];
 
 export function IoTMonitoringPage({ audience = 'admin' }) {
+  const { selectedPatient } = usePatient();
   const [refreshing, setRefreshing] = useState(false);
+  const [scope, setScope] = useState('selected'); // 'selected' | 'all'
+
+  const patientSpecificDevices = useMemo(() => {
+    if (!selectedPatient) return DEVICES;
+    const matched = DEVICES.filter((d) => d.patient === selectedPatient.name);
+    if (matched.length > 0) return matched;
+    const bodyPart = getPatientAffectedBodyPart(selectedPatient);
+    return [
+      {
+        id: `TP-IMU-${selectedPatient.id.slice(-2)}`,
+        name: `${bodyPart} IMU Motion Strap`,
+        patient: selectedPatient.name,
+        connected: Boolean(selectedPatient.wearableConnected),
+        battery: selectedPatient.wearableConnected ? '82%' : '—',
+        signal: selectedPatient.wearableConnected ? 'Strong BLE' : 'Offline',
+        reading: selectedPatient.assessments?.[0]
+          ? `${selectedPatient.assessments[0].angle} • ${selectedPatient.assessments[0].summary}`
+          : `Last session: ${selectedPatient.lastSession}`,
+        status: selectedPatient.postureStatus || 'correct',
+      },
+    ];
+  }, [selectedPatient]);
 
   const visibleDevices =
-    audience === 'patient' ? DEVICES.filter((d) => d.patient === 'Ramesh Krishnan') : DEVICES;
+    audience === 'patient'
+      ? DEVICES.filter((d) => d.patient === 'Ramesh Krishnan')
+      : scope === 'selected'
+      ? patientSpecificDevices
+      : DEVICES;
+
+  const connectedCount = visibleDevices.filter((d) => d.connected).length;
+  const peakAngleDisplay =
+    audience === 'admin' && scope === 'selected' && selectedPatient?.assessments?.[0]?.angle
+      ? selectedPatient.assessments[0].angle
+      : '112°';
+  const stabilityDisplay =
+    audience === 'admin' && scope === 'selected' && selectedPatient?.adherence
+      ? `${selectedPatient.adherence}%`
+      : '94%';
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -67,28 +105,72 @@ export function IoTMonitoringPage({ audience = 'admin' }) {
 
       <PageHeader
         title={audience === 'admin' ? 'IoT Wearable Monitoring' : 'Wearable Monitoring'}
-        description="Track simulated IMU joint-angle straps, foot pressure insoles, battery health, and wireless connectivity."
+        description={
+          audience === 'admin' && selectedPatient
+            ? `Monitoring simulated wearables for ${selectedPatient.name} (${selectedPatient.id}) — ${selectedPatient.condition}.`
+            : 'Track simulated IMU joint-angle straps, foot pressure insoles, battery health, and wireless connectivity.'
+        }
+        badge={
+          audience === 'admin' && selectedPatient ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {selectedPatient.id} • {selectedPatient.name}
+            </span>
+          ) : null
+        }
         actions={
-          <Button variant="outline" onClick={handleRefresh}>
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>Sync Demo Sensors</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {audience === 'admin' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setScope('selected')}
+                  className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                    scope === 'selected'
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
+                  }`}
+                >
+                  Selected Patient
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScope('all')}
+                  className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                    scope === 'all'
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
+                  }`}
+                >
+                  All Devices
+                </button>
+              </>
+            )}
+            <Button variant="outline" onClick={handleRefresh}>
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>Sync Demo Sensors</span>
+            </Button>
+          </div>
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Connected Devices"
-          value={audience === 'patient' ? '2 / 2' : '3 / 4'}
+          value={`${connectedCount} / ${visibleDevices.length}`}
           subtitle="simulated BLE gateway"
           icon={Wifi}
           accent="correct"
         />
         <StatCard
-          title="Peak Knee Angle"
-          value="112°"
+          title="Latest Joint Angle"
+          value={peakAngleDisplay}
           trend="+4° vs last week"
-          subtitle="right knee IMU"
+          subtitle={
+            audience === 'admin' && selectedPatient
+              ? getPatientAffectedBodyPart(selectedPatient)
+              : 'right knee IMU'
+          }
           icon={Activity}
           accent="primary"
         />
@@ -101,7 +183,7 @@ export function IoTMonitoringPage({ audience = 'admin' }) {
         />
         <StatCard
           title="Stability Index"
-          value="94%"
+          value={stabilityDisplay}
           subtitle="AI-assisted smoothing"
           icon={Watch}
           accent="ai"

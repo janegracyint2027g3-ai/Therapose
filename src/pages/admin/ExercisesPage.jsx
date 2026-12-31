@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Dumbbell,
   Clock,
@@ -15,15 +15,21 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal } from '@/components/common/Modal';
-import { DEMO_EXERCISES, DEMO_PATIENTS } from '@/services/demoData';
+import { DEMO_EXERCISES } from '@/services/demoData';
+import { usePatient } from '@/contexts/PatientContext';
 
 export function ExercisesPage({ role = 'admin' }) {
+  const { patients, selectedPatient, selectedPatientId, updatePatient } = usePatient();
   const [exercises, setExercises] = useState(DEMO_EXERCISES);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [selectedEx, setSelectedEx] = useState(null);
-  const [assignPatientId, setAssignPatientId] = useState(DEMO_PATIENTS[0].id);
+  const [assignPatientId, setAssignPatientId] = useState(selectedPatientId);
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    setAssignPatientId(selectedPatientId);
+  }, [selectedPatientId]);
 
   const categories = ['All', ...Array.from(new Set(exercises.map((e) => e.category)))];
 
@@ -43,8 +49,16 @@ export function ExercisesPage({ role = 'admin' }) {
   };
 
   const handleAssign = () => {
-    const p = DEMO_PATIENTS.find((item) => item.id === assignPatientId);
-    showToast(`Assigned "${selectedEx?.name}" to ${p?.name} (demo mode).`);
+    const p = patients.find((item) => item.id === assignPatientId);
+    if (p && selectedEx) {
+      updatePatient(p.id, (prev) => ({
+        ...prev,
+        assignedExercises: prev.assignedExercises?.includes(selectedEx.id)
+          ? prev.assignedExercises
+          : [...(prev.assignedExercises || []), selectedEx.id],
+      }));
+    }
+    showToast(`Assigned "${selectedEx?.name}" to ${p?.name}.`);
     setSelectedEx(null);
   };
 
@@ -64,9 +78,19 @@ export function ExercisesPage({ role = 'admin' }) {
       <PageHeader
         title={role === 'admin' ? 'Exercise Management' : 'My Exercises'}
         description={
-          role === 'admin'
+          role === 'admin' && selectedPatient
+            ? `Active patient: ${selectedPatient.name} (${selectedPatient.id}) — browse exercises and manage assignments.`
+            : role === 'admin'
             ? 'Browse the guided physiotherapy library, inspect instructions, and assign exercises to patients.'
             : 'Follow your personalized daily exercises with simple step-by-step instructions and safety tips.'
+        }
+        badge={
+          role === 'admin' && selectedPatient ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {selectedPatient.id} • {selectedPatient.name}
+            </span>
+          ) : null
         }
         actions={
           role === 'patient' && (
@@ -136,7 +160,15 @@ export function ExercisesPage({ role = 'admin' }) {
                   label={role === 'patient' ? undefined : ex.difficulty}
                 />
               </div>
-              <CardTitle>{ex.name}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                <span>{ex.name}</span>
+                {role === 'admin' && selectedPatient?.assignedExercises?.includes(ex.id) && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    Assigned
+                  </span>
+                )}
+              </CardTitle>
               <CardDescription>{ex.category}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">
@@ -212,7 +244,7 @@ export function ExercisesPage({ role = 'admin' }) {
                     onChange={(e) => setAssignPatientId(e.target.value)}
                     className="h-11 flex-1 rounded-xl border border-border bg-app px-3 text-sm text-main"
                   >
-                    {DEMO_PATIENTS.map((p) => (
+                    {patients.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({p.id})
                       </option>

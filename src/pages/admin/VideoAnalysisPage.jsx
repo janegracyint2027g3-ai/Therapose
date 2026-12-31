@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Camera,
@@ -17,16 +17,17 @@ import { VideoRecorder } from '@/components/video/VideoRecorder';
 import { VideoUploader } from '@/components/video/VideoUploader';
 import { VideoThumbnail } from '@/components/video/VideoThumbnail';
 import { BODY_AREAS, formatDuration } from '@/services/videoAnalysisService';
-import { DEMO_PATIENTS, DEMO_EXERCISES } from '@/services/demoData';
+import { DEMO_EXERCISES } from '@/services/demoData';
 import { useVideos } from '@/contexts/VideoContext';
+import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
 
 export function VideoAnalysisPage() {
   const navigate = useNavigate();
   const { videos, createAndAnalyzeVideo } = useVideos();
+  const { patients, selectedPatient, selectedPatientId, selectPatient } = usePatient();
 
   const [mode, setMode] = useState('upload'); // upload | record
   const [selectedVideo, setSelectedVideo] = useState(null);
-  const [patientId, setPatientId] = useState(DEMO_PATIENTS[0].id);
   const [exerciseCategory, setExerciseCategory] = useState('Knee Rehabilitation');
   const [exerciseName, setExerciseName] = useState(DEMO_EXERCISES[0].name);
   const [bodyArea, setBodyArea] = useState('Knee (Right)');
@@ -35,7 +36,35 @@ export function VideoAnalysisPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const categories = Array.from(new Set(DEMO_EXERCISES.map((ex) => ex.category)));
-  const selectedPatient = DEMO_PATIENTS.find((p) => p.id === patientId) || DEMO_PATIENTS[0];
+
+  // Sync suggested body area & exercise when active patient changes
+  useEffect(() => {
+    if (!selectedPatient) return;
+    const part = getPatientAffectedBodyPart(selectedPatient).toLowerCase();
+    const matchedArea = BODY_AREAS.find((a) => {
+      const lower = a.toLowerCase();
+      if (part.includes('right knee')) return lower.includes('knee') && lower.includes('right');
+      if (part.includes('left knee')) return lower.includes('knee') && lower.includes('left');
+      if (part.includes('shoulder')) return lower.includes('shoulder');
+      if (part.includes('lumbar') || part.includes('spine')) return lower.includes('lumbar') || lower.includes('back');
+      if (part.includes('arm') || part.includes('elbow')) return lower.includes('elbow') || lower.includes('shoulder');
+      return false;
+    });
+    if (matchedArea) setBodyArea(matchedArea);
+
+    const assignedEx = DEMO_EXERCISES.find((ex) =>
+      selectedPatient.assignedExercises?.includes(ex.id)
+    );
+    if (assignedEx) {
+      setExerciseCategory(assignedEx.category);
+      setExerciseName(assignedEx.name);
+    }
+  }, [selectedPatient?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patientVideos = useMemo(() => {
+    const matching = videos.filter((v) => v.patientId === selectedPatientId);
+    return matching.length > 0 ? matching : videos;
+  }, [videos, selectedPatientId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -187,11 +216,11 @@ export function VideoAnalysisPage() {
                 </label>
                 <select
                   id="adm-patient"
-                  value={patientId}
-                  onChange={(e) => setPatientId(e.target.value)}
+                  value={selectedPatientId}
+                  onChange={(e) => selectPatient(e.target.value)}
                   className="h-12 w-full rounded-xl border border-border bg-app px-4 text-sm font-medium text-main"
                 >
-                  {DEMO_PATIENTS.map((p) => (
+                  {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({p.id}) — {p.condition}
                     </option>
@@ -303,15 +332,21 @@ export function VideoAnalysisPage() {
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>Recent Video Submissions</CardTitle>
-            <CardDescription>Quickly open previous patient clips and simulated analysis results</CardDescription>
+            <CardTitle>
+              Recent Video Submissions — {selectedPatient.name}
+            </CardTitle>
+            <CardDescription>
+              {videos.some((v) => v.patientId === selectedPatientId)
+                ? `Showing clips for ${selectedPatient.name} (${selectedPatient.id})`
+                : `No clips yet for ${selectedPatient.name}; showing recent clinic submissions`}
+            </CardDescription>
           </div>
           <Link to="/admin/video-history">
             <Button variant="outline" size="sm">View All ({videos.length})</Button>
           </Link>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {videos.slice(0, 3).map((v) => (
+          {patientVideos.slice(0, 3).map((v) => (
             <div
               key={v.id}
               className="flex flex-col gap-3 rounded-2xl border border-border bg-app/60 p-3.5"

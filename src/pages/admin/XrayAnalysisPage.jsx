@@ -1,16 +1,31 @@
-import React, { useState } from 'react';
-import { UploadCloud, FileImage, Sparkles, ShieldAlert } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { UploadCloud, FileImage, Sparkles, ShieldAlert, UserCheck } from 'lucide-react';
 import { PageHeader, DemoBanner } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { EmptyState } from '@/components/common/Modal';
 import { DEMO_XRAY_HISTORY } from '@/services/demoData';
+import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
 
 export function XrayAnalysisPage() {
+  const { selectedPatient } = usePatient();
   const [previewUrl, setPreviewUrl] = useState(null);
   const [fileName, setFileName] = useState('');
   const [history, setHistory] = useState(DEMO_XRAY_HISTORY);
   const [analyzed, setAnalyzed] = useState(false);
+  const [scope, setScope] = useState('selected'); // 'selected' | 'all'
+
+  const affectedPart = getPatientAffectedBodyPart(selectedPatient);
+
+  const visibleHistory = useMemo(() => {
+    if (scope === 'all' || !selectedPatient) return history;
+    return history.filter(
+      (item) =>
+        item.patientId === selectedPatient.id ||
+        item.patientName === selectedPatient.name
+    );
+  }, [history, scope, selectedPatient]);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -29,8 +44,9 @@ export function XrayAnalysisPage() {
     setHistory((prev) => [
       {
         id: `XR-90${prev.length + 1}`,
-        patientName: 'Uploaded Demo Image',
-        region: fileName || 'Selected X-ray Study',
+        patientId: selectedPatient?.id,
+        patientName: selectedPatient?.name || 'Uploaded Demo Image',
+        region: fileName ? `${affectedPart} — ${fileName}` : `${affectedPart} Study`,
         uploadedAt: 'Just now',
         status: 'ai',
         aiSummary:
@@ -47,7 +63,19 @@ export function XrayAnalysisPage() {
 
       <PageHeader
         title="X-ray Analysis (Placeholder)"
-        description="Upload a sample X-ray image to preview the future AI-assisted radiology correlation workspace."
+        description={
+          selectedPatient
+            ? `Active patient: ${selectedPatient.name} (${selectedPatient.id}) — ${selectedPatient.condition} (${affectedPart}).`
+            : 'Upload a sample X-ray image to preview the future AI-assisted radiology correlation workspace.'
+        }
+        badge={
+          selectedPatient ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {selectedPatient.id} • {selectedPatient.name}
+            </span>
+          ) : null
+        }
       />
 
       <div className="grid gap-6 xl:grid-cols-12">
@@ -143,27 +171,66 @@ export function XrayAnalysisPage() {
 
       {/* Analysis history */}
       <Card>
-        <CardHeader>
-          <CardTitle>Sample Analysis History</CardTitle>
-          <CardDescription>Fictional historical X-ray preview records</CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Sample Analysis History</CardTitle>
+            <CardDescription>
+              {scope === 'selected' && selectedPatient
+                ? `X-ray preview records for ${selectedPatient.name} (${selectedPatient.id})`
+                : 'Fictional historical X-ray preview records across all patients'}
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setScope('selected')}
+              className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                scope === 'selected'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
+              }`}
+            >
+              Selected Patient ({selectedPatient?.id})
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope('all')}
+              className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                scope === 'all'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
+              }`}
+            >
+              All Patients ({history.length})
+            </button>
+          </div>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
-          {history.map((item) => (
-            <div key={item.id} className="rounded-xl border border-border bg-app/60 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
-                  <FileImage className="h-4 w-4" />
-                  {item.id}
-                </span>
-                <StatusBadge status={item.status} showIcon={false} />
-              </div>
-              <p className="font-bold text-main">{item.patientName}</p>
-              <p className="text-xs font-medium text-secondary">
-                {item.region} • {item.uploadedAt}
-              </p>
-              <p className="text-xs text-secondary">{item.aiSummary}</p>
+        <CardContent>
+          {visibleHistory.length === 0 ? (
+            <EmptyState
+              title="No X-ray records for this patient yet"
+              description={`Upload an X-ray image above for ${selectedPatient?.name} or switch to "All Patients".`}
+            />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-3">
+              {visibleHistory.map((item) => (
+                <div key={item.id} className="rounded-xl border border-border bg-app/60 p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                      <FileImage className="h-4 w-4" />
+                      {item.id}
+                    </span>
+                    <StatusBadge status={item.status} showIcon={false} />
+                  </div>
+                  <p className="font-bold text-main">{item.patientName}</p>
+                  <p className="text-xs font-medium text-secondary">
+                    {item.region} • {item.uploadedAt}
+                  </p>
+                  <p className="text-xs text-secondary">{item.aiSummary}</p>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </CardContent>
       </Card>
     </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search,
@@ -18,17 +18,27 @@ import { EmptyState } from '@/components/common/Modal';
 import { VideoThumbnail } from '@/components/video/VideoThumbnail';
 import { useVideos } from '@/contexts/VideoContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePatient } from '@/contexts/PatientContext';
 import { formatDuration } from '@/services/videoAnalysisService';
 
 export function VideoHistoryView({ role = 'admin' }) {
   const { videos } = useVideos();
   const { user } = useAuth();
+  const { selectedPatient } = usePatient();
 
   const [search, setSearch] = useState('');
-  const [patientFilter, setPatientFilter] = useState('All');
+  const [patientFilter, setPatientFilter] = useState(
+    role === 'admin' && selectedPatient ? selectedPatient.name : 'All'
+  );
   const [exerciseFilter, setExerciseFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateFilter, setDateFilter] = useState('');
+
+  useEffect(() => {
+    if (role === 'admin' && selectedPatient?.name) {
+      setPatientFilter(selectedPatient.name);
+    }
+  }, [role, selectedPatient?.id, selectedPatient?.name]);
 
   const scopedVideos = useMemo(() => {
     if (role === 'patient') {
@@ -38,10 +48,13 @@ export function VideoHistoryView({ role = 'admin' }) {
     return videos;
   }, [videos, role, user]);
 
-  const patientOptions = useMemo(
-    () => ['All', ...Array.from(new Set(scopedVideos.map((v) => v.patientName)))],
-    [scopedVideos]
-  );
+  const patientOptions = useMemo(() => {
+    const names = new Set(scopedVideos.map((v) => v.patientName));
+    if (role === 'admin' && selectedPatient?.name) {
+      names.add(selectedPatient.name);
+    }
+    return ['All', ...Array.from(names)];
+  }, [scopedVideos, role, selectedPatient?.name]);
 
   const exerciseOptions = useMemo(
     () => ['All', ...Array.from(new Set(scopedVideos.map((v) => v.exerciseName)))],

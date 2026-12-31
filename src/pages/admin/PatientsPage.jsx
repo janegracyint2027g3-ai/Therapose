@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Search,
   Filter,
@@ -9,19 +10,24 @@ import {
   Watch,
   CheckCircle2,
   ClipboardList,
+  UserCheck,
+  FileUp,
+  ScanLine,
+  Video,
+  FileImage,
 } from 'lucide-react';
 import { PageHeader, DemoBanner } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal, EmptyState } from '@/components/common/Modal';
-import { DEMO_PATIENTS, DEMO_EXERCISES } from '@/services/demoData';
+import { DEMO_EXERCISES } from '@/services/demoData';
+import { usePatient } from '@/contexts/PatientContext';
 
 export function PatientsPage() {
-  const [patients, setPatients] = useState(DEMO_PATIENTS);
+  const { patients, selectedPatient: selected, selectPatient, addPatient } = usePatient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selected, setSelected] = useState(DEMO_PATIENTS[0]);
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newAge, setNewAge] = useState('');
@@ -63,8 +69,7 @@ export function PatientsPage() {
       assessments: [],
       assignedExercises: ['EX-05'],
     };
-    setPatients((prev) => [entry, ...prev]);
-    setSelected(entry);
+    addPatient(entry);
     setNewName('');
     setNewAge('');
     setNewCondition('');
@@ -154,7 +159,7 @@ export function PatientsPage() {
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => setSelected(p)}
+                  onClick={() => selectPatient(p.id)}
                   className={`w-full rounded-2xl border p-4 text-left transition-all ${
                     isSelected
                       ? 'border-primary bg-primary/8 shadow-card-hover'
@@ -202,13 +207,51 @@ export function PatientsPage() {
                         .join('')}
                     </div>
                     <div>
-                      <CardTitle className="text-xl">{selected.name}</CardTitle>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CardTitle className="text-xl">{selected.name}</CardTitle>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                          <UserCheck className="h-3 w-3" aria-hidden="true" />
+                          Active Across Console
+                        </span>
+                      </div>
                       <CardDescription>
                         {selected.id} • {selected.age} yrs • {selected.gender} • {selected.stage}
                       </CardDescription>
                     </div>
                   </div>
                   <StatusBadge status={selected.postureStatus} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to="/admin/clinical-reports">
+                    <Button variant="outline" size="sm">
+                      <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Clinical Reports</span>
+                    </Button>
+                  </Link>
+                  <Link to="/admin/ai-analysis">
+                    <Button variant="outline" size="sm">
+                      <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>AI Analysis</span>
+                    </Button>
+                  </Link>
+                  <Link to="/admin/video-analysis">
+                    <Button variant="outline" size="sm">
+                      <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Video Analysis</span>
+                    </Button>
+                  </Link>
+                  <Link to="/admin/xray-analysis">
+                    <Button variant="outline" size="sm">
+                      <FileImage className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>X-ray Analysis</span>
+                    </Button>
+                  </Link>
+                  <Link to="/admin/iot-monitoring">
+                    <Button variant="outline" size="sm">
+                      <Watch className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>IoT Monitoring</span>
+                    </Button>
+                  </Link>
                 </div>
               </CardHeader>
 

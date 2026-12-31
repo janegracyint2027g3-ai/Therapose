@@ -1,21 +1,84 @@
-import React from 'react';
-import { ClipboardList, Calendar, Target, CheckCircle2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ClipboardList, Calendar, Target, CheckCircle2, UserCheck } from 'lucide-react';
 import { PageHeader, DemoBanner } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { DEMO_REHAB_PLANS } from '@/services/demoData';
+import { usePatient } from '@/contexts/PatientContext';
 
 export function RehabPlansPage() {
+  const { selectedPatient } = usePatient();
+  const [scope, setScope] = useState('selected'); // 'selected' | 'all'
+
+  const plans = useMemo(() => {
+    if (scope === 'all' || !selectedPatient) return DEMO_REHAB_PLANS;
+    const matched = DEMO_REHAB_PLANS.filter((p) => p.patientId === selectedPatient.id);
+    if (matched.length > 0) return matched;
+    return [
+      {
+        id: `PLAN-${selectedPatient.id.slice(-3)}`,
+        patientId: selectedPatient.id,
+        patientName: selectedPatient.name,
+        title: `${selectedPatient.condition} Recovery Protocol`,
+        phase: selectedPatient.stage || 'Active Rehabilitation Phase',
+        duration: selectedPatient.stage || '12 Weeks',
+        schedule: 'Mon, Wed, Fri • 20 mins/day',
+        progress: selectedPatient.progress || 0,
+        status: selectedPatient.postureStatus || 'correct',
+        exercisesCount: selectedPatient.assignedExercises?.length || 0,
+        nextMilestone: 'Clinician review on next follow-up visit',
+      },
+    ];
+  }, [scope, selectedPatient]);
+
   return (
     <div className="space-y-6">
       <DemoBanner />
       <PageHeader
         title="Rehabilitation Plans"
-        description="Structured multi-week physiotherapy treatment plans, schedules, and recovery milestones."
+        description={
+          selectedPatient
+            ? `Active patient: ${selectedPatient.name} (${selectedPatient.id}) — ${selectedPatient.condition}.`
+            : 'Structured multi-week physiotherapy treatment plans, schedules, and recovery milestones.'
+        }
+        badge={
+          selectedPatient ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {selectedPatient.id} • {selectedPatient.name}
+            </span>
+          ) : null
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setScope('selected')}
+              className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                scope === 'selected'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
+              }`}
+            >
+              Selected Patient
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope('all')}
+              className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                scope === 'all'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-secondary hover:bg-muted hover:text-main'
+              }`}
+            >
+              All Plans ({DEMO_REHAB_PLANS.length})
+            </button>
+          </div>
+        }
       />
 
       <div className="grid gap-5 md:grid-cols-2">
-        {DEMO_REHAB_PLANS.map((plan) => (
+        {plans.map((plan) => (
           <Card key={plan.id} className="hover:shadow-card-hover">
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-2">

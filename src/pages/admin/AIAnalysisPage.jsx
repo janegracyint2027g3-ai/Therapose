@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { ScanLine, RefreshCw, Ruler, History } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ScanLine, RefreshCw, Ruler, History, UserCheck } from 'lucide-react';
 import { PageHeader, DemoBanner } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { SkeletonVisualizer } from '@/components/analysis/SkeletonVisualizer';
 import { FeedbackPanel } from '@/components/common/FeedbackPanel';
+import { usePatient, getPatientAffectedBodyPart } from '@/contexts/PatientContext';
 
 const SCENARIOS = [
   {
@@ -77,8 +78,50 @@ const SCENARIOS = [
 ];
 
 export function AIAnalysisPage({ audience = 'admin' }) {
-  const [activeId, setActiveId] = useState('correct');
-  const scenario = SCENARIOS.find((s) => s.id === activeId) || SCENARIOS[0];
+  const { selectedPatient } = usePatient();
+  const [activeId, setActiveId] = useState(
+    audience === 'admin' ? selectedPatient?.postureStatus || 'correct' : 'correct'
+  );
+
+  useEffect(() => {
+    if (audience === 'admin' && selectedPatient?.postureStatus) {
+      setActiveId(selectedPatient.postureStatus);
+    }
+  }, [audience, selectedPatient?.id, selectedPatient?.postureStatus]);
+
+  const baseScenario = SCENARIOS.find((s) => s.id === activeId) || SCENARIOS[0];
+
+  const scenario = useMemo(() => {
+    if (audience !== 'admin' || !selectedPatient) return baseScenario;
+    const primaryJoint = getPatientAffectedBodyPart(selectedPatient);
+    const parsedAngle = parseInt(selectedPatient.assessments?.[0]?.angle || '', 10);
+    const kneeAngle =
+      primaryJoint.toLowerCase().includes('knee') && Number.isFinite(parsedAngle)
+        ? parsedAngle
+        : baseScenario.kneeAngle;
+    const shoulderAngle =
+      primaryJoint.toLowerCase().includes('shoulder') && Number.isFinite(parsedAngle)
+        ? parsedAngle
+        : baseScenario.shoulderAngle;
+
+    return {
+      ...baseScenario,
+      patient: `${selectedPatient.name} (${selectedPatient.id})`,
+      joint: primaryJoint,
+      kneeAngle,
+      shoulderAngle,
+      feedback: [
+        {
+          status: baseScenario.status,
+          title: `${selectedPatient.condition} — ${baseScenario.label}`,
+          message:
+            selectedPatient.assessments?.[0]?.summary ||
+            baseScenario.feedback[0].message,
+        },
+        baseScenario.feedback[1],
+      ],
+    };
+  }, [audience, selectedPatient, baseScenario]);
 
   const cycleScenario = () => {
     const idx = SCENARIOS.findIndex((s) => s.id === activeId);
@@ -91,7 +134,19 @@ export function AIAnalysisPage({ audience = 'admin' }) {
 
       <PageHeader
         title={audience === 'admin' ? 'AI Posture Analysis' : 'My Posture Analysis'}
-        description="Visualize simulated joint alignment, angle measurements, and colour-coded posture safety feedback."
+        description={
+          audience === 'admin' && selectedPatient
+            ? `Active patient: ${selectedPatient.name} (${selectedPatient.id}) — ${selectedPatient.condition} (${selectedPatient.stage}).`
+            : 'Visualize simulated joint alignment, angle measurements, and colour-coded posture safety feedback.'
+        }
+        badge={
+          audience === 'admin' && selectedPatient ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {selectedPatient.id} • {selectedPatient.name}
+            </span>
+          ) : null
+        }
         actions={
           <Button variant="ai" onClick={cycleScenario}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -177,21 +232,36 @@ export function AIAnalysisPage({ audience = 'admin' }) {
         <CardHeader>
           <div className="flex items-center gap-2">
             <History className="h-5 w-5 text-primary" aria-hidden="true" />
-            <CardTitle>Assessment History</CardTitle>
+            <CardTitle>
+              {audience === 'admin' && selectedPatient
+                ? `Assessment History — ${selectedPatient.name}`
+                : 'Assessment History'}
+            </CardTitle>
           </div>
           <CardDescription>Recent simulated posture evaluations</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">
-          {SCENARIOS.map((s) => (
-            <div key={s.id} className="rounded-xl border border-border bg-app/60 p-4">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-secondary">{s.joint}</span>
-                <StatusBadge status={s.status} showIcon={false} />
-              </div>
-              <p className="font-bold text-main">{s.label}</p>
-              <p className="mt-1 text-xs text-secondary">{s.patient}</p>
-            </div>
-          ))}
+          {audience === 'admin' && selectedPatient?.assessments?.length > 0
+            ? selectedPatient.assessments.map((a, idx) => (
+                <div key={idx} className="rounded-xl border border-border bg-app/60 p-4">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-secondary">{a.joint} ({a.angle})</span>
+                    <StatusBadge status={a.status} showIcon={false} />
+                  </div>
+                  <p className="font-bold text-main">Score {a.score}% — {a.date}</p>
+                  <p className="mt-1 text-xs text-secondary">{a.summary}</p>
+                </div>
+              ))
+            : SCENARIOS.map((s) => (
+                <div key={s.id} className="rounded-xl border border-border bg-app/60 p-4">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-secondary">{s.joint}</span>
+                    <StatusBadge status={s.status} showIcon={false} />
+                  </div>
+                  <p className="font-bold text-main">{s.label}</p>
+                  <p className="mt-1 text-xs text-secondary">{s.patient}</p>
+                </div>
+              ))}
         </CardContent>
       </Card>
     </div>

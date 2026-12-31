@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { PatientProvider } from '@/contexts/PatientContext';
 import { VideoProvider } from '@/contexts/VideoContext';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -9,6 +10,7 @@ import { LoginPage } from '@/pages/auth/LoginPage';
 // Admin pages
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
 import { PatientsPage } from '@/pages/admin/PatientsPage';
+import { ClinicalReportsPage } from '@/pages/admin/ClinicalReportsPage';
 import { AIAnalysisPage } from '@/pages/admin/AIAnalysisPage';
 import { VideoAnalysisPage } from '@/pages/admin/VideoAnalysisPage';
 import { ExercisesPage } from '@/pages/admin/ExercisesPage';
@@ -59,8 +61,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <VideoProvider>
-          <BrowserRouter>
+        <PatientProvider>
+          <VideoProvider>
+            <BrowserRouter>
             <Routes>
               <Route path="/" element={<RootRedirect />} />
               <Route path="/login" element={<LoginPage />} />
@@ -77,6 +80,7 @@ export default function App() {
                 <Route index element={<Navigate to="/admin/dashboard" replace />} />
                 <Route path="dashboard" element={<AdminDashboard />} />
                 <Route path="patients" element={<PatientsPage />} />
+                <Route path="clinical-reports" element={<ClinicalReportsPage />} />
                 <Route path="ai-analysis" element={<AIAnalysisPage audience="admin" />} />
                 <Route path="video-analysis" element={<VideoAnalysisPage />} />
                 <Route path="video-history" element={<VideoHistoryPage role="admin" />} />
@@ -118,8 +122,9 @@ export default function App() {
 
               <Route path="*" element={<RootRedirect />} />
             </Routes>
-          </BrowserRouter>
-        </VideoProvider>
+            </BrowserRouter>
+          </VideoProvider>
+        </PatientProvider>
       </AuthProvider>
     </ThemeProvider>
   );

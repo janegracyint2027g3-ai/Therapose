@@ -17,11 +17,13 @@ import {
   Watch,
   Video,
   History,
+  FileUp,
 } from 'lucide-react';
 
 export const ADMIN_NAV_ITEMS = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
   { label: 'Patients', to: '/admin/patients', icon: Users },
+  { label: 'Clinical Reports & Uploads', to: '/admin/clinical-reports', icon: FileUp },
   { label: 'AI Analysis', to: '/admin/ai-analysis', icon: ScanLine },
   { label: 'Video Analysis', to: '/admin/video-analysis', icon: Video },
   { label: 'Video History', to: '/admin/video-history', icon: History },
