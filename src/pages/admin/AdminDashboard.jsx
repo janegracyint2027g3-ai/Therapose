@@ -22,6 +22,8 @@ import {
   FileBarChart2,
   ChevronDown,
   ChevronRight,
+  Target,
+  ShieldAlert,
 } from 'lucide-react';
 import { StatCard, PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
@@ -43,6 +45,7 @@ import {
   getPatientConditionGroup,
 } from '@/contexts/PatientContext';
 import { useClinicalData } from '@/contexts/ClinicalDataContext';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
 
 function mapReviewStatusKey(status) {
   if (status === 'Needs Review') return 'needs_review';
@@ -89,6 +92,7 @@ export function AdminDashboard() {
   const navigate = useNavigate();
   const { patients, selectedPatient, selectedPatientId, selectPatient } = usePatient();
   const { sessions, prescriptions, activities } = useClinicalData();
+  const [savedReports] = useLocalStorage('therapose_clinical_reports_v1', []);
 
   // Interactive cross-filter & drill-down state
   const [activeRegionFilter, setActiveRegionFilter] = useState(null);
@@ -183,6 +187,34 @@ export function AdminDashboard() {
   const needsReviewCount = useMemo(
     () => attentionSessions.filter((s) => s.reviewStatus === 'Needs Review').length,
     [attentionSessions]
+  );
+
+  // Additional clinical KPIs (dynamically cross-filtered)
+  const romTargetStats = useMemo(() => {
+    const valid = attentionSessions.filter((s) => s.prescribedRomDeg > 0 && s.measuredRomDeg > 0);
+    const met = valid.filter((s) => {
+      // For lumbar restriction (target <= 20°), staying within limit counts; otherwise within 5° of target
+      if (s.prescribedRomDeg <= 20) return s.measuredRomDeg <= s.prescribedRomDeg;
+      return s.measuredRomDeg >= s.prescribedRomDeg - 5;
+    }).length;
+    return { met, total: valid.length };
+  }, [attentionSessions]);
+
+  const totalFlaggedDeviations = useMemo(() => {
+    return filteredSessions.reduce((acc, s) => {
+      const count = (s.deviations || []).filter((d) => categorizeDeviation(d) !== null).length;
+      return acc + count;
+    }, 0);
+  }, [filteredSessions]);
+
+  const uploadedReportsCount = useMemo(
+    () => savedReports.filter((r) => matchingPatientIds.has(r.patientId)).length,
+    [savedReports, matchingPatientIds]
+  );
+
+  const matchingAppointments = useMemo(
+    () => DEMO_APPOINTMENTS.filter((a) => matchingPatientIds.has(a.patientId)),
+    [matchingPatientIds]
   );
 
   // Group patients in triage by injury / condition category
@@ -446,6 +478,38 @@ export function AdminDashboard() {
           subtitle={`${prescriptions.length} active rehab protocols`}
           icon={Repeat}
           accent="correct"
+        />
+        <StatCard
+          title="Patients Near / At ROM Target"
+          value={`${romTargetStats.met} / ${romTargetStats.total}`}
+          subtitle="Within 5° of prescribed joint target"
+          icon={Target}
+          accent="correct"
+        />
+        <StatCard
+          title="Movement Deviations Flagged"
+          value={totalFlaggedDeviations}
+          subtitle={`Across ${filteredSessions.length} recorded sessions`}
+          icon={ShieldAlert}
+          accent="unsafe"
+        />
+        <StatCard
+          title="Clinical Reports Uploaded"
+          value={uploadedReportsCount}
+          subtitle="Assessments & prescriptions on file"
+          icon={FileUp}
+          accent="primary"
+        />
+        <StatCard
+          title="Scheduled Follow-Up Visits"
+          value={matchingAppointments.length}
+          subtitle={
+            matchingAppointments[0]
+              ? `Next: ${matchingAppointments[0].date}, ${matchingAppointments[0].time}`
+              : 'No upcoming visits'
+          }
+          icon={CalendarDays}
+          accent="ai"
         />
       </div>
 
