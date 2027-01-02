@@ -78,7 +78,20 @@ export function getPatientCohort(patient) {
 }
 
 export function PatientProvider({ children }) {
-  const [patients, setPatients] = useLocalStorage('therapose_patients_v1', DEMO_PATIENTS);
+  const [rawPatients, setPatients] = useLocalStorage('therapose_patients_v1', DEMO_PATIENTS);
+
+  // Backfill default generated avatars for existing demo patients saved in localStorage
+  const patients = useMemo(() => {
+    const defaultAvatarById = Object.fromEntries(
+      DEMO_PATIENTS.map((p) => [p.id, p.avatarUrl || null])
+    );
+    return rawPatients.map((p) =>
+      p.avatarUrl !== undefined
+        ? p
+        : { ...p, avatarUrl: defaultAvatarById[p.id] || null }
+    );
+  }, [rawPatients]);
+
   const [selectedPatientId, setSelectedPatientId] = useLocalStorage(
     'therapose_selected_patient_id_v1',
     DEMO_PATIENTS[0].id

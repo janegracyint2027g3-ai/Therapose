@@ -50,6 +50,7 @@ const DEMO_ACCOUNTS = {
     condition: 'Post-Total Knee Replacement (Right Knee)',
     therapist: 'Dr. Meera Subramanian',
     avatarInitials: 'RK',
+    avatarUrl: '/avatars/pt-2041.jpg',
     phone: '+91 98402 88194',
   },
 };
@@ -58,7 +59,17 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem(AUTH_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : null;
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      if (parsed?.role === 'patient' && parsed.avatarUrl === undefined) {
+        const match = getRegisteredPatients().find((p) => p.id === parsed.id);
+        const demoMatch = DEMO_PATIENTS.find((p) => p.id === parsed.id);
+        return {
+          ...parsed,
+          avatarUrl: match?.avatarUrl || demoMatch?.avatarUrl || null,
+        };
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -83,6 +94,7 @@ export function AuthProvider({ children }) {
         registered[0];
 
       if (matched) {
+        const demoFallback = DEMO_PATIENTS.find((p) => p.id === matched.id);
         const authenticatedUser = {
           id: matched.id,
           name: matched.name,
@@ -93,6 +105,10 @@ export function AuthProvider({ children }) {
           condition: matched.condition,
           therapist: matched.therapist || 'Dr. Meera Subramanian',
           avatarInitials: getInitials(matched.name),
+          avatarUrl:
+            matched.avatarUrl !== undefined
+              ? matched.avatarUrl
+              : demoFallback?.avatarUrl || null,
           phone: matched.phone || '',
           signedInAt: new Date().toISOString(),
         };

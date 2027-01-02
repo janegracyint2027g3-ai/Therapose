@@ -21,11 +21,14 @@ import {
   ShieldCheck,
   PlayCircle,
   Loader2,
+  Phone,
+  Mail,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal, EmptyState } from '@/components/common/Modal';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { PatientAvatar } from '@/components/common/PatientAvatar';
 import { VideoUploader } from '@/components/video/VideoUploader';
 import { VideoRecorder } from '@/components/video/VideoRecorder';
 import { AssignedVideoPlayer } from '@/components/video/AssignedVideoPlayer';
@@ -369,24 +372,12 @@ export function AssignExercisePage() {
                           : 'border-border bg-app/60 hover:border-primary/40 hover:bg-muted/60'
                       )}
                     >
-                      {patient.avatarUrl ? (
-                        <img
-                          src={patient.avatarUrl}
-                          alt={patient.name}
-                          className="h-11 w-11 shrink-0 rounded-full object-cover border border-border"
-                        />
-                      ) : (
-                        <div
-                          className={cn(
-                            'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-extrabold',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-primary/12 text-primary'
-                          )}
-                        >
-                          {getInitials(patient.name)}
-                        </div>
-                      )}
+                      <PatientAvatar
+                        src={patient.avatarUrl}
+                        name={patient.name}
+                        size="md"
+                        active={isSelected}
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-bold text-main">{patient.name}</p>
@@ -397,6 +388,20 @@ export function AssignExercisePage() {
                         <p className="mt-0.5 truncate text-xs text-secondary">
                           {patient.condition}
                         </p>
+                        <div className="mt-1 space-y-0.5 text-[11px] text-secondary">
+                          {patient.phone && (
+                            <p className="flex items-center gap-1 truncate">
+                              <Phone className="h-3 w-3 shrink-0 text-primary" />
+                              <span>{patient.phone}</span>
+                            </p>
+                          )}
+                          {patient.email && (
+                            <p className="flex items-center gap-1 truncate">
+                              <Mail className="h-3 w-3 shrink-0 text-primary" />
+                              <span className="truncate">{patient.email}</span>
+                            </p>
+                          )}
+                        </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-secondary">
                           <span>{patient.age}y • {patient.gender}</span>
                           <span>•</span>
@@ -427,9 +432,12 @@ export function AssignExercisePage() {
                 <CardContent className="p-5">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3.5">
-                      <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-primary text-base font-extrabold text-primary-foreground shadow-sm">
-                        {getInitials(activePatient.name)}
-                      </div>
+                      <PatientAvatar
+                        src={activePatient.avatarUrl}
+                        name={activePatient.name}
+                        size="lg"
+                        active
+                      />
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="font-display text-lg font-extrabold text-main">
@@ -446,6 +454,20 @@ export function AssignExercisePage() {
                         <p className="mt-0.5 text-xs text-secondary">
                           {activePatient.condition} • {getPatientAffectedBodyPart(activePatient)} • {activePatient.stage}
                         </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-secondary">
+                          {activePatient.phone && (
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="h-3.5 w-3.5 text-primary" />
+                              {activePatient.phone}
+                            </span>
+                          )}
+                          {activePatient.email && (
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="h-3.5 w-3.5 text-primary" />
+                              {activePatient.email}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 

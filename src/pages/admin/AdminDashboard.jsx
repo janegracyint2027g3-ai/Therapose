@@ -29,6 +29,7 @@ import { StatCard, PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { PatientAvatar } from '@/components/common/PatientAvatar';
 import { EmptyState } from '@/components/common/Modal';
 import {
   AdminWeeklyActivityChart,
@@ -880,10 +881,30 @@ export function AdminDashboard() {
                                 }`}
                               >
                                 <td className="py-3.5 pl-6 pr-4">
-                                  <p className="font-bold text-main">{session.patientName}</p>
-                                  <p className="text-xs font-semibold text-primary">
-                                    {session.patientId}
-                                  </p>
+                                  <div className="flex items-start gap-3">
+                                    <PatientAvatar
+                                      src={patient?.avatarUrl}
+                                      name={session.patientName}
+                                      size="sm"
+                                      active={isActive}
+                                    />
+                                    <div className="min-w-0">
+                                      <p className="font-bold text-main">{session.patientName}</p>
+                                      <p className="text-xs font-semibold text-primary">
+                                        {session.patientId}
+                                      </p>
+                                      {patient?.phone && (
+                                        <p className="mt-0.5 text-[11px] text-secondary">
+                                          {patient.phone}
+                                        </p>
+                                      )}
+                                      {patient?.email && (
+                                        <p className="truncate text-[11px] text-secondary">
+                                          {patient.email}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
                                 </td>
                                 <td className="px-4 py-3.5">
                                   <p className="font-medium text-main">

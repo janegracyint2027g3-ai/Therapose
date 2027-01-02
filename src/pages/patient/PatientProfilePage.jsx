@@ -3,6 +3,7 @@ import { UserCircle2, Phone, Mail, HeartPulse, ShieldCheck, Stethoscope } from '
 import { PageHeader, DemoBanner } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { PatientAvatar } from '@/components/common/PatientAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 
 export function PatientProfilePage() {
@@ -18,9 +19,14 @@ export function PatientProfilePage() {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-6 lg:col-span-5">
           <div className="flex flex-col items-center text-center">
-            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-primary/15 font-display text-2xl font-extrabold text-primary">
-              {user?.avatarInitials || 'RK'}
-            </div>
+            <PatientAvatar
+              src={user?.avatarUrl}
+              name={user?.name}
+              initials={user?.avatarInitials}
+              size="xl"
+              active
+              className="mb-4"
+            />
             <h2 className="font-display text-2xl font-extrabold text-main">{user?.name}</h2>
             <p className="mt-1 text-sm text-secondary">
               Patient ID: {user?.id || 'PT-2041'} • Age {user?.age || 64}

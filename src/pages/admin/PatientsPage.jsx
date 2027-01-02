@@ -23,6 +23,7 @@ import { PageHeader } from '@/components/common/StatCard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { PatientAvatar } from '@/components/common/PatientAvatar';
 import { Modal, EmptyState } from '@/components/common/Modal';
 import { RomProgressChart, RepetitionPerformanceChart } from '@/components/dashboard/Charts';
 import {
@@ -323,19 +324,41 @@ export function PatientsPage() {
                             )}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <p className="text-xs font-bold text-primary">{p.id}</p>
-                                <h3 className="font-display text-sm font-bold text-main">
-                                  {p.name}{' '}
-                                  <span className="text-xs font-medium text-secondary">
-                                    ({p.age} yrs)
-                                  </span>
-                                </h3>
-                                <p className="mt-0.5 text-xs font-medium text-main">
-                                  {p.condition}
-                                </p>
+                              <div className="flex items-start gap-3 min-w-0">
+                                <PatientAvatar
+                                  src={p.avatarUrl}
+                                  name={p.name}
+                                  size="md"
+                                  active={isSelected}
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-primary">{p.id}</p>
+                                  <h3 className="truncate font-display text-sm font-bold text-main">
+                                    {p.name}{' '}
+                                    <span className="text-xs font-medium text-secondary">
+                                      ({p.age} yrs)
+                                    </span>
+                                  </h3>
+                                  <p className="mt-0.5 truncate text-xs font-medium text-main">
+                                    {p.condition}
+                                  </p>
+                                </div>
                               </div>
                               <StatusBadge status={mapReviewKey(reviewStatus)} showIcon={false} />
+                            </div>
+                            <div className="mt-2 space-y-0.5 text-[11px] text-secondary">
+                              {p.phone && (
+                                <p className="flex items-center gap-1.5 truncate">
+                                  <Phone className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+                                  <span>{p.phone}</span>
+                                </p>
+                              )}
+                              {p.email && (
+                                <p className="flex items-center gap-1.5 truncate">
+                                  <Mail className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+                                  <span className="truncate">{p.email}</span>
+                                </p>
+                              )}
                             </div>
                             <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px] text-secondary">
                               <span>
@@ -370,13 +393,12 @@ export function PatientsPage() {
               <CardHeader className="border-b border-border pb-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/15 font-display text-lg font-extrabold text-primary">
-                      {selected.name
-                        .split(' ')
-                        .map((n) => n[0])
-                        .slice(0, 2)
-                        .join('')}
-                    </div>
+                    <PatientAvatar
+                      src={selected.avatarUrl}
+                      name={selected.name}
+                      size="lg"
+                      active
+                    />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <CardTitle className="text-xl">{selected.name}</CardTitle>
@@ -389,6 +411,20 @@ export function PatientsPage() {
                         {selected.id} • {selected.age} yrs • {selected.gender} •{' '}
                         {getPatientAffectedBodyPart(selected)} • {selected.stage}
                       </CardDescription>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-secondary">
+                        {selected.phone && (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                            {selected.phone}
+                          </span>
+                        )}
+                        {selected.email && (
+                          <span className="inline-flex items-center gap-1">
+                            <Mail className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                            {selected.email}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <StatusBadge status={mapReviewKey(getPatientReviewStatus(selected.id))} />

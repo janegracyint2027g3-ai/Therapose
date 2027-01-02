@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { X, LogOut, ShieldCheck } from 'lucide-react';
 import { TheraposeLogo } from '@/components/common/TheraposeLogo';
+import { PatientAvatar } from '@/components/common/PatientAvatar';
 import { cn } from '@/lib/utils';
 
 export function Sidebar({ items, groups, roleLabel, user, onLogout, mobileOpen, onCloseMobile }) {
@@ -109,9 +110,12 @@ export function Sidebar({ items, groups, roleLabel, user, onLogout, mobileOpen, 
       {/* Signed-in user footer */}
       <div className="border-t border-border p-4">
         <div className="mb-3 flex items-center gap-3 rounded-xl bg-app p-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-sm font-bold text-primary">
-            {user?.avatarInitials || 'TP'}
-          </div>
+          <PatientAvatar
+            src={user?.avatarUrl}
+            name={user?.name}
+            initials={user?.avatarInitials || 'TP'}
+            size="sm"
+          />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-main">{user?.name}</p>
             <p className="truncate text-xs text-secondary">{user?.roleLabel}</p>

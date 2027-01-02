@@ -8,6 +8,7 @@ export const DEMO_PATIENTS = [
   {
     id: 'PT-2041',
     name: 'Ramesh Krishnan',
+    avatarUrl: '/avatars/pt-2041.jpg',
     age: 64,
     gender: 'Male',
     phone: '+91 98402 88194',
@@ -35,6 +36,7 @@ export const DEMO_PATIENTS = [
   {
     id: 'PT-2042',
     name: 'Ananya Deshmukh',
+    avatarUrl: '/avatars/pt-2042.jpg',
     age: 29,
     gender: 'Female',
     phone: '+91 98201 44510',
@@ -61,6 +63,7 @@ export const DEMO_PATIENTS = [
   {
     id: 'PT-2043',
     name: 'Lakshmi Narayanan',
+    avatarUrl: '/avatars/pt-2043.jpg',
     age: 71,
     gender: 'Female',
     phone: '+91 94440 19822',
@@ -87,6 +90,7 @@ export const DEMO_PATIENTS = [
   {
     id: 'PT-2044',
     name: 'Karthik Venkataraman',
+    avatarUrl: '/avatars/pt-2044.jpg',
     age: 46,
     gender: 'Male',
     phone: '+91 97890 61233',
@@ -113,6 +117,7 @@ export const DEMO_PATIENTS = [
   {
     id: 'PT-2045',
     name: 'Fatima Begum',
+    avatarUrl: '/avatars/pt-2045.jpg',
     age: 58,
     gender: 'Female',
     phone: '+91 98412 77309',
