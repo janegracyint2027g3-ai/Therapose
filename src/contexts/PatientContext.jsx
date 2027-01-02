@@ -21,27 +21,27 @@ export function getPatientAffectedBodyPart(patient) {
 }
 
 export function getPatientConditionGroup(patient) {
-  if (!patient) return 'General Rehabilitation';
+  if (!patient) return 'General Recovery';
   const combined = `${patient.condition || ''} ${getPatientAffectedBodyPart(patient)}`.toLowerCase();
   if (combined.includes('knee') || combined.includes('acl') || combined.includes('tkr')) {
-    return 'Knee Rehabilitation';
+    return 'Knee Recovery';
   }
   if (combined.includes('shoulder') || combined.includes('rotator') || combined.includes('capsulitis')) {
-    return 'Shoulder Rehabilitation';
+    return 'Shoulder Mobility';
   }
   if (combined.includes('lumbar') || combined.includes('spine') || combined.includes('disc') || combined.includes('back') || combined.includes('neck')) {
-    return 'Spine & Lumbar Rehabilitation';
+    return 'Lower Back';
   }
   if (combined.includes('stroke') || combined.includes('neuro') || combined.includes('arm') || combined.includes('elbow')) {
-    return 'Neurological & Upper Limb Rehab';
+    return 'Neuro Recovery';
   }
   if (combined.includes('hip')) {
-    return 'Hip Rehabilitation';
+    return 'Hip Mobility';
   }
   if (combined.includes('ankle') || combined.includes('foot') || combined.includes('gait')) {
-    return 'Ankle & Gait Rehabilitation';
+    return 'Ankle & Gait';
   }
-  return 'General Rehabilitation';
+  return 'General Recovery';
 }
 
 export function getPatientCohort(patient) {
