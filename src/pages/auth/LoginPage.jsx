@@ -19,14 +19,19 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/common/Modal';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePatient } from '@/contexts/PatientContext';
 import { cn } from '@/lib/utils';
 
 export function LoginPage() {
   const { login, demoAccounts } = useAuth();
+  const { patients } = usePatient();
   const navigate = useNavigate();
 
   const [role, setRole] = useState('patient');
-  const [email, setEmail] = useState(demoAccounts.patient.email);
+  const [selectedDemoPatientId, setSelectedDemoPatientId] = useState(
+    patients[0]?.id || demoAccounts.patient.id
+  );
+  const [email, setEmail] = useState(patients[0]?.email || demoAccounts.patient.email);
   const [password, setPassword] = useState('Therapose@2026');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -36,7 +41,19 @@ export function LoginPage() {
 
   const selectRole = (selectedRole) => {
     setRole(selectedRole);
-    setEmail(demoAccounts[selectedRole].email);
+    if (selectedRole === 'patient') {
+      const target = patients.find((p) => p.id === selectedDemoPatientId) || patients[0];
+      setEmail(target?.email || demoAccounts.patient.email);
+    } else {
+      setEmail(demoAccounts.admin.email);
+    }
+    setError('');
+  };
+
+  const handleSelectDemoPatient = (patientId) => {
+    setSelectedDemoPatientId(patientId);
+    const target = patients.find((p) => p.id === patientId);
+    if (target?.email) setEmail(target.email);
     setError('');
   };
 
@@ -50,7 +67,11 @@ export function LoginPage() {
       setError('Please enter a password (at least 4 characters for demo login).');
       return;
     }
-    login({ email, role });
+    login({
+      email,
+      role,
+      patientId: role === 'patient' ? selectedDemoPatientId : undefined,
+    });
     navigate(role === 'admin' ? '/admin/dashboard' : '/patient/dashboard');
   };
 
@@ -189,6 +210,26 @@ export function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {role === 'patient' && patients.length > 0 && (
+                <div>
+                  <label htmlFor="demo-patient-select" className="mb-1.5 block text-sm font-semibold text-main">
+                    Patient Account
+                  </label>
+                  <select
+                    id="demo-patient-select"
+                    value={selectedDemoPatientId}
+                    onChange={(e) => handleSelectDemoPatient(e.target.value)}
+                    className="h-12 w-full rounded-xl border border-border bg-app px-3.5 text-sm font-medium text-main focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  >
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.id}) — {p.condition}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-main">
                   Email Address

@@ -1,8 +1,32 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { DEMO_PATIENTS } from '@/services/demoData';
 
 const AuthContext = createContext(null);
 
 const AUTH_STORAGE_KEY = 'therapose_demo_user';
+const PATIENTS_STORAGE_KEY = 'therapose_patients_v1';
+
+function getRegisteredPatients() {
+  try {
+    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // Fallback to DEMO_PATIENTS
+  }
+  return DEMO_PATIENTS;
+}
+
+function getInitials(name = 'PT') {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
+}
 
 const DEMO_ACCOUNTS = {
   admin: {
@@ -48,7 +72,35 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const login = ({ email, role }) => {
+  const login = ({ email, role, patientId }) => {
+    if (role === 'patient') {
+      const registered = getRegisteredPatients();
+      const normalizedEmail = email?.trim().toLowerCase();
+      const matched =
+        (patientId && registered.find((p) => p.id === patientId)) ||
+        (normalizedEmail &&
+          registered.find((p) => p.email?.toLowerCase() === normalizedEmail)) ||
+        registered[0];
+
+      if (matched) {
+        const authenticatedUser = {
+          id: matched.id,
+          name: matched.name,
+          role: 'patient',
+          roleLabel: 'Rehabilitation Patient',
+          email: matched.email || email?.trim() || DEMO_ACCOUNTS.patient.email,
+          age: matched.age,
+          condition: matched.condition,
+          therapist: matched.therapist || 'Dr. Meera Subramanian',
+          avatarInitials: getInitials(matched.name),
+          phone: matched.phone || '',
+          signedInAt: new Date().toISOString(),
+        };
+        setUser(authenticatedUser);
+        return authenticatedUser;
+      }
+    }
+
     const template = DEMO_ACCOUNTS[role] || DEMO_ACCOUNTS.patient;
     const authenticatedUser = {
       ...template,

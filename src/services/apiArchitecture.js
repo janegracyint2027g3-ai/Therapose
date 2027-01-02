@@ -63,4 +63,35 @@ export const dataService = {
       note: 'Simulated upload only. Connect VITE_AI_VISION_API for real inference.',
     });
   },
+
+  /**
+   * Relational schema blueprint for Therapist-to-Patient Exercise Video Assignments:
+   * - patients (id PK, auth_user_id, full_name, email, condition, assigned_therapist_id FK)
+   * - physiotherapists (id PK, auth_user_id, full_name, email, license_number)
+   * - exercise_videos (id PK, storage_path, file_name, mime_type, duration_sec, thumbnail_url, uploaded_by FK)
+   * - exercise_assignments (
+   *     id PK, patient_id FK -> patients.id, therapist_id FK -> physiotherapists.id,
+   *     video_id FK -> exercise_videos.id, exercise_name, category, instructions,
+   *     repetitions, sets, duration, frequency, therapist_notes,
+   *     assigned_at, viewed_at, view_count, status
+   *   )
+   * - exercise_completion_records (
+   *     id PK, assignment_id FK -> exercise_assignments.id, patient_id FK -> patients.id,
+   *     completed_at, patient_feedback
+   *   )
+   * Row-Level Security (RLS):
+   * - Patients can SELECT/UPDATE completion records ONLY where patient_id = auth.uid().
+   * - Physiotherapists can CRUD assignments for patients under their care.
+   * - Signed storage URLs are scoped per assignment and verified against patient_id.
+   */
+  async createExerciseVideoAssignment(assignmentPayload) {
+    // Future: Upload blob to private Supabase Storage bucket `assigned-exercise-videos/{patientId}/{uuid}`,
+    // insert into `exercise_videos` and `exercise_assignments`, and return signed URL.
+    return Promise.resolve({
+      demo: true,
+      persistedLocally: true,
+      patientId: assignmentPayload?.patientId,
+      exerciseName: assignmentPayload?.exerciseName,
+    });
+  },
 };

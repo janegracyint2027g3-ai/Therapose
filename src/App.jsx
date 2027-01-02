@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PatientProvider } from '@/contexts/PatientContext';
 import { ClinicalDataProvider } from '@/contexts/ClinicalDataContext';
 import { VideoProvider } from '@/contexts/VideoContext';
+import { ExerciseAssignmentProvider } from '@/contexts/ExerciseAssignmentContext';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
 
@@ -18,6 +19,7 @@ import { SessionHistoryPage } from '@/pages/admin/SessionHistoryPage';
 import { AIAnalysisPage } from '@/pages/admin/AIAnalysisPage';
 import { VideoAnalysisPage } from '@/pages/admin/VideoAnalysisPage';
 import { ExercisesPage } from '@/pages/admin/ExercisesPage';
+import { AssignExercisePage } from '@/pages/admin/AssignExercisePage';
 import { RehabPlansPage } from '@/pages/admin/RehabPlansPage';
 import { IoTMonitoringPage } from '@/pages/admin/IoTMonitoringPage';
 import { XrayAnalysisPage } from '@/pages/admin/XrayAnalysisPage';
@@ -25,6 +27,7 @@ import { XrayAnalysisPage } from '@/pages/admin/XrayAnalysisPage';
 // Patient pages
 import { PatientDashboard } from '@/pages/patient/PatientDashboard';
 import { PatientProfilePage } from '@/pages/patient/PatientProfilePage';
+import { MyAssignedExercisesPage } from '@/pages/patient/MyAssignedExercisesPage';
 import { AIExerciseAssistantPage } from '@/pages/patient/AIExerciseAssistantPage';
 import { PatientProgressPage } from '@/pages/patient/PatientProgressPage';
 
@@ -68,7 +71,8 @@ export default function App() {
         <PatientProvider>
           <ClinicalDataProvider>
             <VideoProvider>
-              <BrowserRouter>
+              <ExerciseAssignmentProvider>
+                <BrowserRouter>
             <Routes>
               <Route path="/" element={<RootRedirect />} />
               <Route path="/login" element={<LoginPage />} />
@@ -94,6 +98,7 @@ export default function App() {
                 <Route path="video-history" element={<VideoHistoryPage role="admin" />} />
                 <Route path="video-results/:videoId" element={<VideoResultsPage role="admin" />} />
                 <Route path="exercises" element={<ExercisesPage role="admin" />} />
+                <Route path="assign-exercise" element={<AssignExercisePage />} />
                 <Route path="rehab-plans" element={<RehabPlansPage />} />
                 <Route path="iot-monitoring" element={<IoTMonitoringPage audience="admin" />} />
                 <Route path="xray-analysis" element={<XrayAnalysisPage />} />
@@ -116,6 +121,7 @@ export default function App() {
                 <Route path="dashboard" element={<PatientDashboard />} />
                 <Route path="profile" element={<PatientProfilePage />} />
                 <Route path="exercises" element={<ExercisesPage role="patient" />} />
+                <Route path="assigned-exercises" element={<MyAssignedExercisesPage />} />
                 <Route path="ai-assistant" element={<AIExerciseAssistantPage />} />
                 <Route path="video-history" element={<VideoHistoryPage role="patient" />} />
                 <Route path="video-results/:videoId" element={<VideoResultsPage role="patient" />} />
@@ -130,7 +136,8 @@ export default function App() {
 
               <Route path="*" element={<RootRedirect />} />
             </Routes>
-              </BrowserRouter>
+                </BrowserRouter>
+              </ExerciseAssignmentProvider>
             </VideoProvider>
           </ClinicalDataProvider>
         </PatientProvider>

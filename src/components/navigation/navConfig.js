@@ -15,6 +15,8 @@ import {
   UserCircle2,
   TrendingUp,
   Watch,
+  Video,
+  PlaySquare,
 } from 'lucide-react';
 
 export const ADMIN_NAV_GROUPS = [
@@ -35,6 +37,7 @@ export const ADMIN_NAV_GROUPS = [
   {
     section: 'EXERCISE MONITORING',
     items: [
+      { label: 'Assign Exercise', to: '/admin/assign-exercise', icon: Video },
       { label: 'Live Exercise Analysis', to: '/admin/live-analysis', icon: Camera },
       { label: 'Exercise Management', to: '/admin/exercises', icon: Dumbbell },
       { label: 'Session History', to: '/admin/session-history', icon: History },
@@ -65,6 +68,7 @@ export const ADMIN_NAV_ITEMS = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
 export const PATIENT_NAV_ITEMS = [
   { label: 'Dashboard', to: '/patient/dashboard', icon: LayoutDashboard },
   { label: 'My Profile', to: '/patient/profile', icon: UserCircle2 },
+  { label: 'My Assigned Exercises', to: '/patient/assigned-exercises', icon: PlaySquare },
   { label: 'My Exercises', to: '/patient/exercises', icon: Dumbbell },
   { label: 'AI Exercise Assistant', to: '/patient/ai-assistant', icon: Camera },
   { label: 'Video History', to: '/patient/video-history', icon: History },

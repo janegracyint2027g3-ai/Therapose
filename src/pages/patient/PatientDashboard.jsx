@@ -21,12 +21,22 @@ import {
   DEMO_APPOINTMENTS,
 } from '@/services/demoData';
 import { useAuth } from '@/contexts/AuthContext';
+import { useExerciseAssignments } from '@/contexts/ExerciseAssignmentContext';
 
 export function PatientDashboard() {
   const { user } = useAuth();
+  const { getAssignmentsForPatient } = useExerciseAssignments();
   const firstName = user?.name?.split(' ')[0] || 'Ramesh';
+  const assignedVideos = getAssignmentsForPatient(user?.id, {
+    requesterRole: user?.role || 'patient',
+    requesterId: user?.id,
+  });
+  const pendingAssignedCount = assignedVideos.filter((a) => a.status !== 'completed').length;
   const todaysPlan = DEMO_EXERCISES.slice(0, 3);
-  const nextAppointment = DEMO_APPOINTMENTS.find((a) => a.patientId === 'PT-2041') || DEMO_APPOINTMENTS[2];
+  const nextAppointment =
+    DEMO_APPOINTMENTS.find((a) => a.patientId === user?.id) ||
+    DEMO_APPOINTMENTS.find((a) => a.patientId === 'PT-2041') ||
+    DEMO_APPOINTMENTS[2];
 
   return (
     <div className="space-y-6">
@@ -54,9 +64,9 @@ export function PatientDashboard() {
                 <span>Start Guided Exercise</span>
               </Button>
             </Link>
-            <Link to="/patient/exercises">
+            <Link to="/patient/assigned-exercises">
               <Button size="lg" variant="outline">
-                <span>View My Exercises</span>
+                <span>My Assigned Exercises ({assignedVideos.length})</span>
               </Button>
             </Link>
           </div>
@@ -65,13 +75,19 @@ export function PatientDashboard() {
 
       {/* Friendly stat cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Assigned Exercises"
-          value="3 Today"
-          subtitle="about 24 minutes total"
-          icon={Dumbbell}
-          accent="primary"
-        />
+        <Link to="/patient/assigned-exercises" className="block">
+          <StatCard
+            title="My Assigned Videos"
+            value={`${assignedVideos.length} Assigned`}
+            subtitle={
+              pendingAssignedCount > 0
+                ? `${pendingAssignedCount} ready to complete`
+                : 'all assigned videos completed'
+            }
+            icon={Dumbbell}
+            accent="primary"
+          />
+        </Link>
         <StatCard
           title="Completed Sessions"
           value="18"
